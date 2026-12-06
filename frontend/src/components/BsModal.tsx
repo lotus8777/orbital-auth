@@ -54,10 +54,14 @@ export function BsModal({
         }}
       >
         <div className={`modal-dialog modal-dialog-centered modal-dialog-scrollable ${sizeClass}`}>
-          <div className="modal-content shadow-lg">
+          <div className="modal-content">
             <div className="modal-header">
               <h5 className="modal-title fs-6 fw-semibold d-flex align-items-center gap-2">
-                {icon && <i className={`bi ${icon} text-primary`} />}
+                {icon && (
+                  <span className="modal-icon-badge">
+                    <i className={`bi ${icon}`} />
+                  </span>
+                )}
                 <span>{title}</span>
               </h5>
               <button
