@@ -23,6 +23,8 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
     mimetypes.add_type("application/javascript", ".js")
     mimetypes.add_type("text/css", ".css")
     mimetypes.add_type("image/svg+xml", ".svg")
+    mimetypes.add_type("font/woff2", ".woff2")
+    mimetypes.add_type("font/woff", ".woff")
 
     class AuthHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"

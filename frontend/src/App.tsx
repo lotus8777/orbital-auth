@@ -1,25 +1,26 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Activity,
-  Check,
-  Copy,
-  KeyRound,
-  Languages,
-  LogOut,
-  Mail,
-  Moon,
-  Plus,
-  Send,
-  Shield,
-  Sun,
-  Ticket,
-  Trash2,
-  UserPlus,
-  Users,
-} from 'lucide-react';
-import { AdminOverview, AuthConfig, AuthUser, RegistrationMode } from './types';
+import { BsModal } from './components/BsModal';
+import { AdminOverview, AuthConfig, AuthUser, OAuthClient, RegistrationMode } from './types';
 
-function parseHashRoute(): { view: 'hub' | 'login' | 'register' | 'reset' | 'authorize' | 'admin'; params: URLSearchParams } {
+type RouteView = 'hub' | 'login' | 'register' | 'reset' | 'authorize' | 'admin';
+type AdminTab = 'settings' | 'users' | 'invites' | 'clients' | 'logs';
+type ActiveModal =
+  | null
+  | { type: 'editProfile' }
+  | { type: 'changePassword' }
+  | { type: 'editSettings' }
+  | { type: 'testEmail' }
+  | { type: 'editUser'; target: AuthUser }
+  | { type: 'createInvite' }
+  | { type: 'createClient' }
+  | {
+      type: 'confirmDelete';
+      kind: 'user' | 'invite' | 'client';
+      id: string;
+      label: string;
+    };
+
+function parseHashRoute(): { view: RouteView; params: URLSearchParams } {
   const raw = window.location.hash || '#/';
   const [pathPart, queryPart] = raw.replace(/^#/, '').split('?');
   const params = new URLSearchParams(queryPart || '');
@@ -29,6 +30,11 @@ function parseHashRoute(): { view: 'hub' | 'login' | 'register' | 'reset' | 'aut
   if (pathPart === '/authorize') return { view: 'authorize', params };
   if (pathPart === '/admin') return { view: 'admin', params };
   return { view: 'hub', params };
+}
+
+function formatTs(ts: number, emptyLabel = '-'): string {
+  if (!ts || ts <= 0) return emptyLabel;
+  return new Date(ts * 1000).toLocaleString();
 }
 
 export function App() {
@@ -63,28 +69,55 @@ export function App() {
   const [resetNewPass, setResetNewPass] = useState('');
   const [resetCooldown, setResetCooldown] = useState(0);
 
-  // Profile / Password state
+  // Admin state
+  const [adminTab, setAdminTab] = useState<AdminTab>('settings');
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [copiedKey, setCopiedKey] = useState('');
+
+  // Modal state & form buffers
+  const [modal, setModal] = useState<ActiveModal>(null);
+  const [modalErr, setModalErr] = useState('');
+  const [modalBusy, setModalBusy] = useState(false);
+
   const [profName, setProfName] = useState('');
   const [profEmail, setProfEmail] = useState('');
   const [oldPw, setOldPw] = useState('');
   const [newPw, setNewPw] = useState('');
 
-  // Admin state
-  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [setSiteTitle, setSetSiteTitle] = useState('');
+  const [setSiteSubtitle, setSetSiteSubtitle] = useState('');
+  const [setRegMode, setSetRegMode] = useState<RegistrationMode>('invite');
+  const [setReqEmailVerify, setSetReqEmailVerify] = useState(true);
+
+  const [testEmailTo, setTestEmailTo] = useState('');
+  const [editUserRole, setEditUserRole] = useState<'admin' | 'user'>('user');
+  const [editUserStatus, setEditUserStatus] = useState<'active' | 'disabled'>('active');
+
   const [inviteNote, setInviteNote] = useState('');
   const [inviteUses, setInviteUses] = useState(1);
   const [inviteHours, setInviteHours] = useState(168);
-  const [copiedCode, setCopiedCode] = useState('');
+
   const [clientName, setClientName] = useState('');
   const [clientRedirect, setClientRedirect] = useState('');
-  const [testEmailTo, setTestEmailTo] = useState('');
-  const [sendingTestEmail, setSendingTestEmail] = useState(false);
 
   // OAuth Authorize state
   const [oauthClientName, setOauthClientName] = useState('');
 
+  const zh = lang === 'zh';
+
+  const showNotice = useCallback((msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice(''), 4500);
+  }, []);
+
+  const copyText = (key: string, value: string) => {
+    navigator.clipboard.writeText(value);
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey(''), 1800);
+  };
+
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
     localStorage.setItem('orbital_auth_theme', dark ? 'dark' : 'light');
   }, [dark]);
 
@@ -124,10 +157,6 @@ export function App() {
       if (meRes.ok) {
         const m = await meRes.json();
         setUser(m.user || null);
-        if (m.user) {
-          setProfName(m.user.display_name || m.user.username);
-          setProfEmail(m.user.email || '');
-        }
       }
     } finally {
       setLoading(false);
@@ -167,6 +196,12 @@ export function App() {
     window.location.hash = hash;
   };
 
+  const closeModal = useCallback(() => {
+    setModal(null);
+    setModalErr('');
+    setModalBusy(false);
+  }, []);
+
   const returnTo = route.params.get('return_to') || '';
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -179,7 +214,7 @@ export function App() {
     });
     const data = await res.json();
     if (!res.ok) {
-      setErr(data.error || 'Login failed');
+      setErr(data.error || (zh ? '登录失败' : 'Login failed'));
       return;
     }
     if (data.redirect_url) {
@@ -214,8 +249,7 @@ export function App() {
       } else {
         setResetCooldown(60);
       }
-      setNotice(zh ? '6 位验证码已发送至邮箱，10 分钟内有效' : '6-digit code sent to your email');
-      setTimeout(() => setNotice(''), 4000);
+      showNotice(zh ? '6 位验证码已发送至邮箱，10 分钟内有效' : '6-digit code sent to your email (valid for 10m)');
     } finally {
       setSendingCode(false);
     }
@@ -239,7 +273,7 @@ export function App() {
     });
     const data = await res.json();
     if (!res.ok) {
-      setErr(data.error || 'Registration failed');
+      setErr(data.error || (zh ? '注册失败' : 'Registration failed'));
       return;
     }
     if (data.redirect_url) {
@@ -270,8 +304,7 @@ export function App() {
     }
     setResetCode('');
     setResetNewPass('');
-    setNotice(zh ? `账号 ${data.username || ''} 密码已重置，请重新登录` : 'Password reset successful. Please sign in.');
-    setTimeout(() => setNotice(''), 5000);
+    showNotice(zh ? `账号 ${data.username || ''} 密码已重置，请重新登录` : 'Password reset successful. Please sign in.');
     navigate('#/login');
   };
 
@@ -279,6 +312,7 @@ export function App() {
     await fetch('./api/logout', { method: 'POST' });
     setUser(null);
     setOverview(null);
+    closeModal();
     navigate('#/login');
   };
 
@@ -294,7 +328,7 @@ export function App() {
     });
     const data = await res.json();
     if (!res.ok) {
-      setErr(data.error || 'Authorize failed');
+      setErr(data.error || (zh ? '授权失败' : 'Authorize failed'));
       return;
     }
     const url = new URL(ruri);
@@ -303,812 +337,1575 @@ export function App() {
     window.location.href = url.toString();
   };
 
-  const showNotice = (msg: string) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(''), 2500);
+  // Modal openers
+  const openEditProfileModal = () => {
+    if (!user) return;
+    setProfName(user.display_name || user.username);
+    setProfEmail(user.email || '');
+    setModalErr('');
+    setModal({ type: 'editProfile' });
   };
 
-  const zh = lang === 'zh';
+  const openChangePasswordModal = () => {
+    setOldPw('');
+    setNewPw('');
+    setModalErr('');
+    setModal({ type: 'changePassword' });
+  };
+
+  const openEditSettingsModal = () => {
+    if (!overview) return;
+    setSetSiteTitle(overview.config.site_title);
+    setSetSiteSubtitle(overview.config.site_subtitle);
+    setSetRegMode(overview.config.registration_mode);
+    setSetReqEmailVerify(Boolean(overview.config.require_email_verify));
+    setModalErr('');
+    setModal({ type: 'editSettings' });
+  };
+
+  const openTestEmailModal = () => {
+    setTestEmailTo(user?.email || 'hi@1x2y.uk');
+    setModalErr('');
+    setModal({ type: 'testEmail' });
+  };
+
+  const openEditUserModal = (target: AuthUser) => {
+    setEditUserRole(target.role);
+    setEditUserStatus(target.status);
+    setModalErr('');
+    setModal({ type: 'editUser', target });
+  };
+
+  const openCreateInviteModal = () => {
+    setInviteNote('');
+    setInviteUses(1);
+    setInviteHours(168);
+    setModalErr('');
+    setModal({ type: 'createInvite' });
+  };
+
+  const openCreateClientModal = () => {
+    setClientName('');
+    setClientRedirect('');
+    setModalErr('');
+    setModal({ type: 'createClient' });
+  };
+
+  // Modal submit handlers
+  const submitEditProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalErr('');
+    setModalBusy(true);
+    try {
+      const res = await fetch('./api/me/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ display_name: profName, email: profEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setModalErr(data.error || (zh ? '保存资料失败' : 'Failed to update profile'));
+        return;
+      }
+      await refreshMe();
+      closeModal();
+      showNotice(zh ? '个人资料已更新' : 'Profile updated');
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const submitChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalErr('');
+    setModalBusy(true);
+    try {
+      const res = await fetch('./api/me/password', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ old_password: oldPw, new_password: newPw }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setModalErr(data.error || (zh ? '修改密码失败' : 'Failed to update password'));
+        return;
+      }
+      closeModal();
+      showNotice(zh ? '密码已修改' : 'Password updated');
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const submitEditSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalErr('');
+    setModalBusy(true);
+    try {
+      const res = await fetch('./api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          site_title: setSiteTitle,
+          site_subtitle: setSiteSubtitle,
+          registration_mode: setRegMode,
+          require_email_verify: setReqEmailVerify,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setModalErr(data.error || (zh ? '保存设置失败' : 'Failed to save settings'));
+        return;
+      }
+      const cfg = data as AuthConfig;
+      setConfig(cfg);
+      document.title = `${cfg.site_title} · ${cfg.site_subtitle}`;
+      await refreshAdmin();
+      closeModal();
+      showNotice(zh ? '全局配置已保存' : 'Settings updated');
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const submitTestEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalErr('');
+    setModalBusy(true);
+    try {
+      const res = await fetch('./api/admin/test-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to_email: testEmailTo.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setModalErr(data.error || (zh ? '测试邮件发送失败' : 'Failed to send test email'));
+        return;
+      }
+      closeModal();
+      showNotice(zh ? `测试邮件已发送至 ${data.to} (ID: ${data.id || '-'})` : `Test email sent to ${data.to} (${data.id || '-'})`);
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const submitEditUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (modal?.type !== 'editUser') return;
+    setModalErr('');
+    setModalBusy(true);
+    try {
+      const res = await fetch('./api/admin/user', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: modal.target.id,
+          role: editUserRole,
+          status: editUserStatus,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setModalErr(data.error || (zh ? '更新用户失败' : 'Failed to update user'));
+        return;
+      }
+      await refreshAdmin();
+      closeModal();
+      showNotice(zh ? `已更新用户 @${modal.target.username}` : `Updated @${modal.target.username}`);
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const submitCreateInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalErr('');
+    setModalBusy(true);
+    try {
+      const res = await fetch('./api/admin/invites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          note: inviteNote,
+          max_uses: inviteUses,
+          expires_hours: inviteHours,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setModalErr(data.error || (zh ? '创建邀请码失败' : 'Failed to create invite'));
+        return;
+      }
+      await refreshAdmin();
+      closeModal();
+      showNotice(zh ? `已生成邀请码 ${data.code}` : `Invite created: ${data.code}`);
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const submitCreateClient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalErr('');
+    setModalBusy(true);
+    try {
+      const res = await fetch('./api/admin/clients', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: clientName, redirect_uris: clientRedirect }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setModalErr(data.error || (zh ? '创建应用失败' : 'Failed to create client'));
+        return;
+      }
+      await refreshAdmin();
+      closeModal();
+      showNotice(zh ? `已创建应用「${data.name}」` : `Created client "${data.name}"`);
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const submitConfirmDelete = async () => {
+    if (modal?.type !== 'confirmDelete') return;
+    setModalErr('');
+    setModalBusy(true);
+    try {
+      let url = '';
+      if (modal.kind === 'user') url = `./api/admin/user?id=${encodeURIComponent(modal.id)}`;
+      else if (modal.kind === 'invite') url = `./api/admin/invites?code=${encodeURIComponent(modal.id)}`;
+      else url = `./api/admin/clients?client_id=${encodeURIComponent(modal.id)}`;
+
+      const res = await fetch(url, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        setModalErr(data.error || (zh ? '删除操作失败' : 'Delete failed'));
+        return;
+      }
+      await refreshAdmin();
+      closeModal();
+      showNotice(zh ? `已删除 ${modal.label}` : `Deleted ${modal.label}`);
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const modeBadge = (mode: RegistrationMode) => {
+    if (mode === 'open') return <span className="badge text-bg-success">{zh ? '开放注册' : 'OPEN'}</span>;
+    if (mode === 'invite') return <span className="badge text-bg-info">{zh ? '邀请码注册' : 'INVITE'}</span>;
+    return <span className="badge text-bg-danger">{zh ? '关闭注册' : 'CLOSED'}</span>;
+  };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Header */}
-      <header className="border-b border-[var(--border-subtle)] backdrop-blur-xl bg-[var(--bg-canvas)]/80 sticky top-0 z-30">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <button onClick={() => navigate('#/')} className="flex items-center gap-3 text-left cursor-pointer">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/20 to-indigo-500/20 border border-cyan-400/35 flex items-center justify-center">
-              <KeyRound className="w-4 h-4 text-cyan-400" />
-            </div>
-            <div>
-              <div className="font-display font-bold text-base text-[var(--text-primary)] leading-none">
-                {config.site_title}
-              </div>
-              <div className="text-[11px] font-mono-num text-[var(--text-muted)] mt-1">
-                {config.site_subtitle}
-              </div>
-            </div>
-          </button>
+    <div className="min-vh-100 d-flex flex-column">
+      {/* Top Navbar */}
+      <nav className="navbar navbar-expand border-bottom bg-body-tertiary sticky-top">
+        <div className="container">
+          <a
+            href="#/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('#/');
+            }}
+            className="navbar-brand d-flex align-items-center gap-2 text-decoration-none"
+          >
+            <i className="bi bi-shield-lock-fill text-primary fs-5" />
+            <span className="fw-bold">{config.site_title}</span>
+            <span className="badge text-bg-secondary d-none d-md-inline-block fw-normal">
+              {config.site_subtitle}
+            </span>
+          </a>
 
-          <div className="flex items-center gap-2">
+          <div className="d-flex align-items-center gap-2 ms-auto">
             <button
+              type="button"
               onClick={() => setLang(zh ? 'en' : 'zh')}
-              className="inline-flex items-center gap-1 h-9 px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num text-[var(--text-secondary)] cursor-pointer"
+              className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+              title={zh ? 'Switch Language' : '切换语言'}
             >
-              <Languages className="w-3.5 h-3.5 text-cyan-400" />
-              {zh ? '中文' : 'EN'}
+              <i className="bi bi-translate" />
+              <span>{zh ? 'EN' : '中'}</span>
             </button>
             <button
+              type="button"
               onClick={() => setDark(!dark)}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] cursor-pointer"
+              className="btn btn-sm btn-outline-secondary"
+              title={dark ? (zh ? '切换浅色模式' : 'Light Mode') : zh ? '切换深色模式' : 'Dark Mode'}
             >
-              {dark ? <Moon className="w-4 h-4 text-indigo-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
+              <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill text-primary'}`} />
             </button>
             {user?.role === 'admin' && (
               <button
+                type="button"
                 onClick={() => navigate(route.view === 'admin' ? '#/' : '#/admin')}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-cyan-400/50 text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+                className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
               >
-                <Shield className="w-3.5 h-3.5 text-cyan-400" />
+                <i className={`bi ${route.view === 'admin' ? 'bi-person-badge' : 'bi-sliders'}`} />
                 <span>{route.view === 'admin' ? (zh ? '用户中心' : 'Hub') : zh ? '管理后台' : 'Admin'}</span>
               </button>
             )}
             {user && (
               <button
+                type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-rose-400/50 text-xs text-rose-400 cursor-pointer"
+                className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{zh ? '退出' : 'Sign Out'}</span>
+                <i className="bi bi-box-arrow-right" />
+                <span className="d-none d-sm-inline">{zh ? '退出' : 'Sign Out'}</span>
               </button>
             )}
           </div>
         </div>
-      </header>
+      </nav>
 
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      {/* Main Container */}
+      <main className="container py-4 flex-grow-1">
         {notice && (
-          <div className="mb-4 px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">
-            {notice}
+          <div className="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+            <i className="bi bi-check-circle-fill" />
+            <span>{notice}</span>
+            <button type="button" className="btn-close" aria-label="Close" onClick={() => setNotice('')} />
+          </div>
+        )}
+        {err && !['login', 'register', 'reset', 'authorize'].includes(route.view) && user && (
+          <div className="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+            <i className="bi bi-exclamation-triangle-fill" />
+            <span>{err}</span>
+            <button type="button" className="btn-close" aria-label="Close" onClick={() => setErr('')} />
           </div>
         )}
 
         {loading ? (
-          <div className="orbital-card rounded-2xl p-8 text-center text-sm text-[var(--text-muted)]">Loading...</div>
+          <div className="text-center py-5 text-body-secondary">
+            <div className="spinner-border spinner-border-sm me-2" role="status" />
+            <span>{zh ? '加载中...' : 'Loading...'}</span>
+          </div>
         ) : route.view === 'authorize' ? (
           user ? (
-            <div className="orbital-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
-              <h1 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                {zh ? '授权登录确认' : 'Authorize Application'}
-              </h1>
-              <p className="text-xs text-[var(--text-secondary)]">
-                {zh ? `应用「${oauthClientName}」请求访问你的 ${config.site_title} 账号信息（用户名、邮箱、角色）。` : `Application "${oauthClientName}" is requesting access to your ${config.site_title} identity.`}
-              </p>
-              <div className="p-3 rounded-xl bg-[var(--bg-canvas)]/60 border border-[var(--border-subtle)] text-xs font-mono-num">
-                {user.display_name} (@{user.username}) · {user.email}
+            <div className="card shadow-sm mx-auto my-4" style={{ maxWidth: '460px' }}>
+              <div className="card-header d-flex align-items-center gap-2 fw-semibold">
+                <i className="bi bi-shield-check text-primary" />
+                <span>{zh ? '授权登录确认' : 'Authorize Application'}</span>
               </div>
-              {err && <div className="text-xs text-rose-400">{err}</div>}
-              <div className="flex gap-2">
-                <button
-                  onClick={handleApproveOAuth}
-                  className="flex-1 h-10 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm cursor-pointer"
-                >
-                  {zh ? '同意并继续' : 'Approve & Continue'}
-                </button>
-                <button
-                  onClick={() => navigate('#/')}
-                  className="px-4 h-10 rounded-xl border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] cursor-pointer"
-                >
-                  {zh ? '取消' : 'Cancel'}
-                </button>
+              <div className="card-body">
+                <p className="text-body-secondary small mb-3">
+                  {zh
+                    ? `应用「${oauthClientName}」请求访问你的 ${config.site_title} 账号信息（用户名、邮箱、角色）。`
+                    : `Application "${oauthClientName}" is requesting access to your ${config.site_title} identity.`}
+                </p>
+                <div className="p-3 rounded border bg-body-tertiary font-mono-num small mb-3">
+                  <div>
+                    <i className="bi bi-person-circle me-2 text-primary" />
+                    {user.display_name} (@{user.username})
+                  </div>
+                  <div className="text-body-secondary mt-1">
+                    <i className="bi bi-envelope me-2" />
+                    {user.email}
+                  </div>
+                </div>
+                {err && <div className="alert alert-danger py-2 small">{err}</div>}
+                <div className="d-flex gap-2">
+                  <button type="button" onClick={handleApproveOAuth} className="btn btn-primary flex-grow-1">
+                    <i className="bi bi-check2-circle me-1" />
+                    {zh ? '同意并继续' : 'Approve & Continue'}
+                  </button>
+                  <button type="button" onClick={() => navigate('#/')} className="btn btn-outline-secondary">
+                    {zh ? '取消' : 'Cancel'}
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
-            <div className="orbital-card rounded-2xl p-6 max-w-md mx-auto text-center space-y-3">
-              <div className="text-sm text-[var(--text-secondary)]">
-                {zh ? '请先登录后再授权应用访问' : 'Please sign in first to authorize this application'}
+            <div className="card shadow-sm mx-auto my-4" style={{ maxWidth: '420px' }}>
+              <div className="card-body text-center py-4">
+                <i className="bi bi-person-lock fs-1 text-primary mb-2 d-block" />
+                <p className="text-body-secondary small mb-3">
+                  {zh ? '请先登录后再授权应用访问' : 'Please sign in first to authorize this application'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate(`#/login?return_to=${encodeURIComponent(window.location.href)}`)}
+                  className="btn btn-primary"
+                >
+                  <i className="bi bi-box-arrow-in-right me-1" />
+                  {zh ? '前往登录' : 'Sign In'}
+                </button>
               </div>
-              <button
-                onClick={() =>
-                  navigate(`#/login?return_to=${encodeURIComponent(window.location.href)}`)
-                }
-                className="px-5 h-10 rounded-xl bg-cyan-500 text-slate-950 font-semibold text-sm cursor-pointer"
-              >
-                {zh ? '前往登录' : 'Sign In'}
-              </button>
             </div>
           )
         ) : !user || route.view === 'login' || route.view === 'register' || route.view === 'reset' ? (
           route.view === 'reset' ? (
-            <form onSubmit={handleResetPassword} className="orbital-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
-              <div>
-                <h1 className="font-display font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
-                  <KeyRound className="w-5 h-5 text-cyan-400" />
-                  {zh ? '通过邮箱重置密码' : 'Reset Password via Email'}
-                </h1>
-                <p className="text-xs text-[var(--text-muted)] mt-1">
-                  {zh ? '输入注册邮箱接收 6 位验证码，重置后旧登录会话将自动失效。' : 'Receive a 6-digit code via email to set a new password.'}
+            <div className="card shadow-sm mx-auto my-4" style={{ maxWidth: '440px' }}>
+              <div className="card-header d-flex align-items-center gap-2 fw-semibold">
+                <i className="bi bi-key text-primary" />
+                <span>{zh ? '通过邮箱重置密码' : 'Reset Password via Email'}</span>
+              </div>
+              <form onSubmit={handleResetPassword} className="card-body">
+                <p className="text-body-secondary small mb-3">
+                  {zh
+                    ? '输入注册邮箱接收 6 位验证码，重置后旧登录会话将自动失效。'
+                    : 'Receive a 6-digit verification code via email to set a new password.'}
                 </p>
-              </div>
-              {config.email_enabled === false ? (
-                <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-300">
-                  {zh ? '当前服务器未配置 Resend 邮件服务，请联系管理员协助重置密码。' : 'Email service is not configured on this server.'}
-                </div>
-              ) : (
-                <>
-                  <input
-                    type="email"
-                    value={resetEmail}
-                    onChange={(e) => setResetEmail(e.target.value)}
-                    placeholder={zh ? '注册电子邮箱' : 'Registered email address'}
-                    className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-                    required
-                  />
-                  <div className="flex gap-2">
-                    <input
-                      value={resetCode}
-                      onChange={(e) => setResetCode(e.target.value)}
-                      placeholder={zh ? '6 位邮箱验证码' : '6-digit verification code'}
-                      maxLength={6}
-                      className="flex-1 h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-mono-num text-sm"
-                      required
-                    />
-                    <button
-                      type="button"
-                      disabled={sendingCode || resetCooldown > 0 || !resetEmail.trim()}
-                      onClick={() => sendVerifyCode(resetEmail, 'reset')}
-                      className="px-3.5 h-10 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 disabled:opacity-50 text-xs font-medium text-cyan-300 whitespace-nowrap cursor-pointer"
-                    >
-                      {resetCooldown > 0 ? `${resetCooldown}s` : zh ? '发送验证码' : 'Send Code'}
-                    </button>
+                {config.email_enabled === false ? (
+                  <div className="alert alert-warning small mb-3">
+                    <i className="bi bi-exclamation-circle me-2" />
+                    {zh
+                      ? '当前服务器未配置 Resend 邮件服务，请联系管理员协助重置密码。'
+                      : 'Email service is not configured on this server.'}
                   </div>
-                  <input
-                    type="password"
-                    value={resetNewPass}
-                    onChange={(e) => setResetNewPass(e.target.value)}
-                    placeholder={zh ? '设置新密码（至少 6 位）' : 'New password (min 6 chars)'}
-                    className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-                    required
-                  />
-                  {err && <div className="text-xs text-rose-400">{err}</div>}
-                  <button
-                    type="submit"
-                    className="w-full h-10 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm cursor-pointer"
-                  >
-                    {zh ? '确认重置密码' : 'Reset Password'}
-                  </button>
-                </>
-              )}
-              <div className="text-center text-xs text-[var(--text-muted)]">
-                <button
-                  type="button"
-                  onClick={() => navigate(returnTo ? `#/login?return_to=${encodeURIComponent(returnTo)}` : '#/login')}
-                  className="text-cyan-400 hover:underline cursor-pointer"
-                >
-                  {zh ? '返回登录' : 'Back to Sign In'}
-                </button>
-              </div>
-            </form>
-          ) : route.view === 'register' ? (
-            <form onSubmit={handleRegister} className="orbital-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
-              <div className="flex items-center justify-between">
-                <h1 className="font-display font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
-                  <UserPlus className="w-5 h-5 text-cyan-400" />
-                  {zh ? '注册 1x2y 统一账号' : 'Create 1x2y Account'}
-                </h1>
-                <span className="text-[11px] font-mono-num px-2 py-0.5 rounded-full bg-[var(--bg-chip)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
-                  {config.registration_mode.toUpperCase()}
-                </span>
-              </div>
-
-              {config.registration_mode === 'closed' ? (
-                <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300">
-                  {zh ? '当前管理员已关闭新用户注册，请联系管理员开启或提供账号。' : 'Registration is currently closed by administrator.'}
-                </div>
-              ) : (
-                <>
-                  <input
-                    value={regUser}
-                    onChange={(e) => setRegUser(e.target.value)}
-                    placeholder={zh ? '用户名（3-24位字母数字下划线）' : 'Username (3-24 chars)'}
-                    className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-                    required
-                  />
-                  <input
-                    type="email"
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder={zh ? '电子邮箱' : 'Email address'}
-                    className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-                    required
-                  />
-                  {config.email_enabled && config.require_email_verify && (
-                    <div className="flex gap-2">
+                ) : (
+                  <>
+                    <div className="mb-3">
+                      <label className="form-label small">{zh ? '注册电子邮箱' : 'Registered Email'}</label>
                       <input
-                        value={regCode}
-                        onChange={(e) => setRegCode(e.target.value)}
-                        placeholder={zh ? '6 位邮箱验证码' : '6-digit email code'}
-                        maxLength={6}
-                        className="flex-1 h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-mono-num text-sm"
+                        type="email"
+                        value={resetEmail}
+                        onChange={(e) => setResetEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        className="form-control"
                         required
                       />
-                      <button
-                        type="button"
-                        disabled={sendingCode || regCooldown > 0 || !regEmail.trim()}
-                        onClick={() => sendVerifyCode(regEmail, 'register')}
-                        className="px-3.5 h-10 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 disabled:opacity-50 text-xs font-medium text-cyan-300 whitespace-nowrap cursor-pointer"
-                      >
-                        {regCooldown > 0 ? `${regCooldown}s` : zh ? '发送验证码' : 'Send Code'}
-                      </button>
                     </div>
-                  )}
-                  <input
-                    value={regDisplay}
-                    onChange={(e) => setRegDisplay(e.target.value)}
-                    placeholder={zh ? '显示昵称（可选）' : 'Display name (optional)'}
-                    className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-                  />
-                  <input
-                    type="password"
-                    value={regPass}
-                    onChange={(e) => setRegPass(e.target.value)}
-                    placeholder={zh ? '设置密码（至少 6 位）' : 'Password (min 6 chars)'}
-                    className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-                    required
-                  />
-                  {config.registration_mode === 'invite' && (
-                    <input
-                      value={regInvite}
-                      onChange={(e) => setRegInvite(e.target.value)}
-                      placeholder={zh ? '邀请码（必填）' : 'Invite code (required)'}
-                      className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-mono-num text-sm"
-                      required
-                    />
-                  )}
-                  {err && <div className="text-xs text-rose-400">{err}</div>}
+                    <div className="mb-3">
+                      <label className="form-label small">{zh ? '6 位邮箱验证码' : '6-Digit Email Code'}</label>
+                      <div className="input-group">
+                        <input
+                          value={resetCode}
+                          onChange={(e) => setResetCode(e.target.value)}
+                          placeholder="000000"
+                          maxLength={6}
+                          className="form-control font-mono-num"
+                          required
+                        />
+                        <button
+                          type="button"
+                          disabled={sendingCode || resetCooldown > 0 || !resetEmail.trim()}
+                          onClick={() => sendVerifyCode(resetEmail, 'reset')}
+                          className="btn btn-outline-primary"
+                        >
+                          {resetCooldown > 0 ? `${resetCooldown}s` : zh ? '发送验证码' : 'Send Code'}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mb-3">
+                      <label className="form-label small">{zh ? '新密码（至少 6 位）' : 'New Password (min 6 chars)'}</label>
+                      <input
+                        type="password"
+                        value={resetNewPass}
+                        onChange={(e) => setResetNewPass(e.target.value)}
+                        className="form-control"
+                        required
+                      />
+                    </div>
+                    {err && <div className="alert alert-danger py-2 small">{err}</div>}
+                    <button type="submit" className="btn btn-primary w-100">
+                      <i className="bi bi-check2-circle me-1" />
+                      {zh ? '确认重置密码' : 'Reset Password'}
+                    </button>
+                  </>
+                )}
+                <div className="text-center mt-3 small">
                   <button
-                    type="submit"
-                    className="w-full h-10 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm cursor-pointer"
+                    type="button"
+                    onClick={() => navigate(returnTo ? `#/login?return_to=${encodeURIComponent(returnTo)}` : '#/login')}
+                    className="btn btn-link btn-sm text-decoration-none p-0"
                   >
-                    {zh ? '完成注册并登录' : 'Register & Sign In'}
+                    <i className="bi bi-arrow-left me-1" />
+                    {zh ? '返回登录' : 'Back to Sign In'}
                   </button>
-                </>
-              )}
-
-              <div className="text-center text-xs text-[var(--text-muted)]">
-                {zh ? '已有账号？' : 'Already have an account?'}{' '}
-                <button
-                  type="button"
-                  onClick={() => navigate(returnTo ? `#/login?return_to=${encodeURIComponent(returnTo)}` : '#/login')}
-                  className="text-cyan-400 hover:underline cursor-pointer"
-                >
-                  {zh ? '立即登录' : 'Sign In'}
-                </button>
+                </div>
+              </form>
+            </div>
+          ) : route.view === 'register' ? (
+            <div className="card shadow-sm mx-auto my-4" style={{ maxWidth: '440px' }}>
+              <div className="card-header d-flex align-items-center justify-content-between">
+                <span className="fw-semibold d-flex align-items-center gap-2">
+                  <i className="bi bi-person-plus text-primary" />
+                  <span>{zh ? '注册 1x2y 统一账号' : 'Create 1x2y Account'}</span>
+                </span>
+                {modeBadge(config.registration_mode)}
               </div>
-            </form>
+              <form onSubmit={handleRegister} className="card-body">
+                {config.registration_mode === 'closed' ? (
+                  <div className="alert alert-danger small mb-3">
+                    <i className="bi bi-lock-fill me-2" />
+                    {zh ? '当前管理员已关闭新用户注册，请联系管理员开启或提供账号。' : 'Registration is currently closed by administrator.'}
+                  </div>
+                ) : (
+                  <>
+                    <div className="mb-3">
+                      <label className="form-label small">{zh ? '用户名（3-24 位字母数字下划线）' : 'Username (3-24 chars)'}</label>
+                      <input
+                        value={regUser}
+                        onChange={(e) => setRegUser(e.target.value)}
+                        className="form-control font-mono-num"
+                        required
+                      />
+                    </div>
+                    <div className="mb-3">
+                      <label className="form-label small">{zh ? '电子邮箱' : 'Email Address'}</label>
+                      <input
+                        type="email"
+                        value={regEmail}
+                        onChange={(e) => setRegEmail(e.target.value)}
+                        className="form-control"
+                        required
+                      />
+                    </div>
+                    {config.email_enabled && config.require_email_verify && (
+                      <div className="mb-3">
+                        <label className="form-label small">{zh ? '6 位邮箱验证码' : '6-Digit Email Code'}</label>
+                        <div className="input-group">
+                          <input
+                            value={regCode}
+                            onChange={(e) => setRegCode(e.target.value)}
+                            placeholder="000000"
+                            maxLength={6}
+                            className="form-control font-mono-num"
+                            required
+                          />
+                          <button
+                            type="button"
+                            disabled={sendingCode || regCooldown > 0 || !regEmail.trim()}
+                            onClick={() => sendVerifyCode(regEmail, 'register')}
+                            className="btn btn-outline-primary"
+                          >
+                            {regCooldown > 0 ? `${regCooldown}s` : zh ? '发送验证码' : 'Send Code'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <div className="mb-3">
+                      <label className="form-label small">{zh ? '显示昵称（可选）' : 'Display Name (optional)'}</label>
+                      <input
+                        value={regDisplay}
+                        onChange={(e) => setRegDisplay(e.target.value)}
+                        className="form-control"
+                      />
+                    </div>
+                    <div className="mb-3">
+                      <label className="form-label small">{zh ? '设置密码（至少 6 位）' : 'Password (min 6 chars)'}</label>
+                      <input
+                        type="password"
+                        value={regPass}
+                        onChange={(e) => setRegPass(e.target.value)}
+                        className="form-control"
+                        required
+                      />
+                    </div>
+                    {config.registration_mode === 'invite' && (
+                      <div className="mb-3">
+                        <label className="form-label small">{zh ? '邀请码（必填）' : 'Invite Code (required)'}</label>
+                        <input
+                          value={regInvite}
+                          onChange={(e) => setRegInvite(e.target.value)}
+                          className="form-control font-mono-num"
+                          required
+                        />
+                      </div>
+                    )}
+                    {err && <div className="alert alert-danger py-2 small">{err}</div>}
+                    <button type="submit" className="btn btn-primary w-100">
+                      <i className="bi bi-check2-circle me-1" />
+                      {zh ? '完成注册并登录' : 'Register & Sign In'}
+                    </button>
+                  </>
+                )}
+
+                <div className="text-center mt-3 small text-body-secondary">
+                  {zh ? '已有账号？' : 'Already have an account?'}{' '}
+                  <button
+                    type="button"
+                    onClick={() => navigate(returnTo ? `#/login?return_to=${encodeURIComponent(returnTo)}` : '#/login')}
+                    className="btn btn-link btn-sm text-decoration-none p-0 align-baseline"
+                  >
+                    {zh ? '立即登录' : 'Sign In'}
+                  </button>
+                </div>
+              </form>
+            </div>
           ) : (
-            <form onSubmit={handleLogin} className="orbital-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
-              <div>
-                <h1 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                  {zh ? '登录 1x2y 统一账号' : 'Sign in to 1x2y ID'}
-                </h1>
-                <p className="text-xs text-[var(--text-muted)] mt-1">
+            <div className="card shadow-sm mx-auto my-4" style={{ maxWidth: '420px' }}>
+              <div className="card-header d-flex align-items-center gap-2 fw-semibold">
+                <i className="bi bi-box-arrow-in-right text-primary" />
+                <span>{zh ? '登录 1x2y 统一账号' : 'Sign in to 1x2y ID'}</span>
+              </div>
+              <form onSubmit={handleLogin} className="card-body">
+                <p className="text-body-secondary small mb-3">
                   {zh ? '一次登录，畅通 pulse.1x2y.uk 及全部子域站点' : 'Single sign-on across all 1x2y.uk services'}
                 </p>
-              </div>
-              <input
-                value={loginId}
-                onChange={(e) => setLoginId(e.target.value)}
-                placeholder={zh ? '用户名或邮箱' : 'Username or email'}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-                autoFocus
-                required
-              />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={zh ? '密码' : 'Password'}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-                required
-              />
-              {err && <div className="text-xs text-rose-400">{err}</div>}
-              <button
-                type="submit"
-                className="w-full h-10 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm cursor-pointer"
-              >
-                {zh ? '登录' : 'Sign In'}
-              </button>
-              <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                <div className="mb-3">
+                  <label className="form-label small">{zh ? '用户名或邮箱' : 'Username or Email'}</label>
+                  <input
+                    value={loginId}
+                    onChange={(e) => setLoginId(e.target.value)}
+                    className="form-control"
+                    autoFocus
+                    required
+                  />
+                </div>
+                <div className="mb-3">
+                  <label className="form-label small">{zh ? '密码' : 'Password'}</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="form-control"
+                    required
+                  />
+                </div>
+                {err && <div className="alert alert-danger py-2 small">{err}</div>}
+                <button type="submit" className="btn btn-primary w-100">
+                  <i className="bi bi-box-arrow-in-right me-1" />
+                  {zh ? '登录' : 'Sign In'}
+                </button>
+                <div className="d-flex align-items-center justify-content-between mt-3 small text-body-secondary">
+                  <button
+                    type="button"
+                    onClick={() => navigate('#/reset')}
+                    className="btn btn-link btn-sm text-decoration-none p-0 text-body-secondary"
+                  >
+                    {zh ? '忘记密码？' : 'Forgot password?'}
+                  </button>
+                  {config.registration_mode !== 'closed' && (
+                    <span>
+                      {zh ? '没有账号？' : 'No account?'}{' '}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(returnTo ? `#/register?return_to=${encodeURIComponent(returnTo)}` : '#/register')
+                        }
+                        className="btn btn-link btn-sm text-decoration-none p-0 align-baseline"
+                      >
+                        {zh ? '注册新账号' : 'Register'}
+                      </button>
+                    </span>
+                  )}
+                </div>
+              </form>
+            </div>
+          )
+        ) : route.view === 'admin' && user.role === 'admin' ? (
+          <div>
+            <ul className="nav nav-tabs mb-3">
+              <li className="nav-item">
                 <button
                   type="button"
-                  onClick={() => navigate('#/reset')}
-                  className="text-[var(--text-secondary)] hover:text-cyan-400 hover:underline cursor-pointer"
+                  onClick={() => setAdminTab('settings')}
+                  className={`nav-link d-inline-flex align-items-center gap-1 ${adminTab === 'settings' ? 'active' : ''}`}
                 >
-                  {zh ? '忘记密码？' : 'Forgot password?'}
+                  <i className="bi bi-sliders" />
+                  <span>{zh ? '全局配置' : 'Settings'}</span>
                 </button>
-                {config.registration_mode !== 'closed' && (
-                  <span>
-                    {zh ? '没有账号？' : 'No account?'}{' '}
-                    <button
-                      type="button"
-                      onClick={() => navigate(returnTo ? `#/register?return_to=${encodeURIComponent(returnTo)}` : '#/register')}
-                      className="text-cyan-400 hover:underline cursor-pointer"
-                    >
-                      {zh ? '注册新账号' : 'Register'}
-                    </button>
-                  </span>
-                )}
-              </div>
-            </form>
-          )
-        ) : route.view === 'admin' && user.role === 'admin' && overview ? (
-          <div className="space-y-6">
-            {/* Registration Mode & Site Config */}
-            <div className="orbital-card rounded-2xl p-5 space-y-4">
-              <h2 className="font-display font-semibold text-sm flex items-center gap-2">
-                <Shield className="w-4 h-4 text-cyan-400" />
-                {zh ? '注册策略与全局配置' : 'Registration Policy & Settings'}
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                {(
-                  [
-                    ['open', zh ? '开放注册' : 'Open', zh ? '任何人可直接注册' : 'Anyone can register'],
-                    ['invite', zh ? '邀请码注册' : 'Invite Only', zh ? '凭有效邀请码注册（推荐）' : 'Requires invite code'],
-                    ['closed', zh ? '关闭注册' : 'Closed', zh ? '禁止外部注册新账号' : 'Block new signups'],
-                  ] as [RegistrationMode, string, string][]
-                ).map(([mode, title, desc]) => (
-                  <button
-                    key={mode}
-                    onClick={async () => {
-                      const res = await fetch('./api/admin/settings', {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ registration_mode: mode }),
-                      });
-                      if (res.ok) {
-                        const cfg = (await res.json()) as AuthConfig;
-                        setConfig(cfg);
-                        refreshAdmin();
-                        showNotice(`${zh ? '已切换为' : 'Mode:'} ${title}`);
-                      }
-                    }}
-                    className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
-                      overview.config.registration_mode === mode
-                        ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-300'
-                        : 'bg-[var(--bg-canvas)]/55 border-[var(--border-subtle)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    <div className="font-semibold">{title}</div>
-                    <div className="text-[11px] opacity-75 mt-0.5">{desc}</div>
-                  </button>
-                ))}
-              </div>
+              </li>
+              <li className="nav-item">
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('users')}
+                  className={`nav-link d-inline-flex align-items-center gap-1 ${adminTab === 'users' ? 'active' : ''}`}
+                >
+                  <i className="bi bi-people" />
+                  <span>{zh ? '用户管理' : 'Users'}</span>
+                  <span className="badge text-bg-secondary rounded-pill">{overview?.users.length ?? 0}</span>
+                </button>
+              </li>
+              <li className="nav-item">
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('invites')}
+                  className={`nav-link d-inline-flex align-items-center gap-1 ${adminTab === 'invites' ? 'active' : ''}`}
+                >
+                  <i className="bi bi-ticket-perforated" />
+                  <span>{zh ? '邀请码' : 'Invites'}</span>
+                  <span className="badge text-bg-secondary rounded-pill">{overview?.invites.length ?? 0}</span>
+                </button>
+              </li>
+              <li className="nav-item">
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('clients')}
+                  className={`nav-link d-inline-flex align-items-center gap-1 ${adminTab === 'clients' ? 'active' : ''}`}
+                >
+                  <i className="bi bi-app-indicator" />
+                  <span>{zh ? 'OAuth 应用' : 'OAuth Clients'}</span>
+                  <span className="badge text-bg-secondary rounded-pill">{overview?.clients.length ?? 0}</span>
+                </button>
+              </li>
+              <li className="nav-item">
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('logs')}
+                  className={`nav-link d-inline-flex align-items-center gap-1 ${adminTab === 'logs' ? 'active' : ''}`}
+                >
+                  <i className="bi bi-journal-text" />
+                  <span>{zh ? '审计日志' : 'Audit Logs'}</span>
+                  <span className="badge text-bg-secondary rounded-pill">{overview?.audit_logs.length ?? 0}</span>
+                </button>
+              </li>
+            </ul>
 
-              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-cyan-400" />
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {zh ? 'Resend 邮件验证与测试' : 'Resend Email Verification'}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-mono-num border ${
-                        overview.config.email_enabled
-                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                          : 'bg-slate-500/15 border-slate-500/30 text-[var(--text-muted)]'
-                      }`}
-                    >
-                      {overview.config.email_enabled ? (zh ? '已启用' : 'Enabled') : zh ? '未配置' : 'Not configured'}
-                    </span>
-                  </div>
-                  <label className="inline-flex items-center gap-2 cursor-pointer text-[var(--text-secondary)]">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(overview.config.require_email_verify)}
-                      onChange={async (e) => {
-                        const res = await fetch('./api/admin/settings', {
-                          method: 'PUT',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ require_email_verify: e.target.checked }),
-                        });
-                        if (res.ok) {
-                          const cfg = (await res.json()) as AuthConfig;
-                          setConfig(cfg);
-                          refreshAdmin();
-                          showNotice(
-                            cfg.require_email_verify
-                              ? zh
-                                ? '已开启注册邮箱验证码校验'
-                                : 'Email verification enabled for registration'
-                              : zh
-                              ? '已关闭注册邮箱验证码校验'
-                              : 'Email verification disabled for registration'
-                          );
-                        }
-                      }}
-                      className="rounded border-[var(--border-subtle)] accent-cyan-400"
-                    />
-                    <span>{zh ? '注册时强制邮箱验证码校验' : 'Require email code on registration'}</span>
-                  </label>
+            {!overview ? (
+              <div className="card shadow-sm">
+                <div className="card-body text-center py-4 text-body-secondary">
+                  <div className="spinner-border spinner-border-sm me-2" role="status" />
+                  <span>{zh ? '正在加载管理数据...' : 'Loading admin data...'}</span>
                 </div>
-
-                {overview.config.email_enabled && (
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    <input
-                      type="email"
-                      value={testEmailTo}
-                      onChange={(e) => setTestEmailTo(e.target.value)}
-                      placeholder={user.email || 'hi@1x2y.uk'}
-                      className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] flex-1 min-w-[200px] font-mono-num"
-                    />
+              </div>
+            ) : adminTab === 'settings' ? (
+              <div className="card shadow-sm">
+                <div className="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <span className="fw-semibold d-flex align-items-center gap-2">
+                    <i className="bi bi-gear text-primary" />
+                    <span>{zh ? '全局配置与邮件服务' : 'Global Settings & Email Service'}</span>
+                  </span>
+                  <div className="d-flex gap-2">
+                    {overview.config.email_enabled && (
+                      <button
+                        type="button"
+                        onClick={openTestEmailModal}
+                        className="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1"
+                      >
+                        <i className="bi bi-send" />
+                        <span>{zh ? '发送测试邮件' : 'Send Test Email'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      disabled={sendingTestEmail}
-                      onClick={async () => {
-                        setErr('');
-                        setSendingTestEmail(true);
-                        try {
-                          const target = testEmailTo.trim() || user.email;
-                          const res = await fetch('./api/admin/test-email', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ to_email: target }),
-                          });
-                          const data = await res.json();
-                          if (!res.ok) {
-                            setErr(data.error || (zh ? '测试邮件发送失败' : 'Failed to send test email'));
-                            return;
-                          }
-                          showNotice(
-                            zh
-                              ? `测试邮件已发送至 ${data.to} (ID: ${data.id || '-'})`
-                              : `Test email sent to ${data.to} (${data.id || '-'})`
-                          );
-                        } finally {
-                          setSendingTestEmail(false);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-300 font-semibold disabled:opacity-50 cursor-pointer"
+                      onClick={openEditSettingsModal}
+                      className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
                     >
-                      <Send className="w-3.5 h-3.5" />
-                      {sendingTestEmail ? (zh ? '发送中...' : 'Sending...') : zh ? '发送 Resend 测试邮件' : 'Send Test Email'}
+                      <i className="bi bi-sliders" />
+                      <span>{zh ? '修改配置' : 'Edit Settings'}</span>
                     </button>
                   </div>
-                )}
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '240px' }}>{zh ? '配置项' : 'Setting'}</th>
+                        <th>{zh ? '当前值' : 'Current Value'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="text-body-secondary">{zh ? '站点标题' : 'Site Title'}</td>
+                        <td className="fw-semibold">{overview.config.site_title}</td>
+                      </tr>
+                      <tr>
+                        <td className="text-body-secondary">{zh ? '站点副标题' : 'Site Subtitle'}</td>
+                        <td>{overview.config.site_subtitle}</td>
+                      </tr>
+                      <tr>
+                        <td className="text-body-secondary">{zh ? '注册策略' : 'Registration Mode'}</td>
+                        <td>{modeBadge(overview.config.registration_mode)}</td>
+                      </tr>
+                      <tr>
+                        <td className="text-body-secondary">{zh ? 'Resend 邮件服务' : 'Resend Mail Service'}</td>
+                        <td>
+                          {overview.config.email_enabled ? (
+                            <span className="badge text-bg-success">{zh ? '已启用' : 'Enabled'}</span>
+                          ) : (
+                            <span className="badge text-bg-secondary">{zh ? '未配置' : 'Not Configured'}</span>
+                          )}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="text-body-secondary">{zh ? '注册强制邮箱验证码' : 'Require Email Verification'}</td>
+                        <td>
+                          {overview.config.require_email_verify ? (
+                            <span className="badge text-bg-primary">{zh ? '已开启' : 'Enabled'}</span>
+                          ) : (
+                            <span className="badge text-bg-secondary">{zh ? '已关闭' : 'Disabled'}</span>
+                          )}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-
-            {/* Invite Codes */}
-            <div className="orbital-card rounded-2xl p-5 space-y-4">
-              <h2 className="font-display font-semibold text-sm flex items-center gap-2">
-                <Ticket className="w-4 h-4 text-emerald-400" />
-                {zh ? '邀请码管理' : 'Invite Codes'}
-              </h2>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <input
-                  value={inviteNote}
-                  onChange={(e) => setInviteNote(e.target.value)}
-                  placeholder={zh ? '备注（如：发给朋友）' : 'Note'}
-                  className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] flex-1 min-w-[160px]"
-                />
-                <input
-                  type="number"
-                  min={1}
-                  value={inviteUses}
-                  onChange={(e) => setInviteUses(Number(e.target.value) || 1)}
-                  title={zh ? '可用次数' : 'Max uses'}
-                  className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] w-24 font-mono-num"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  value={inviteHours}
-                  onChange={(e) => setInviteHours(Number(e.target.value) || 0)}
-                  title={zh ? '有效小时（0=永不过期）' : 'Expires hours'}
-                  className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] w-28 font-mono-num"
-                />
-                <button
-                  onClick={async () => {
-                    const res = await fetch('./api/admin/invites', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ note: inviteNote, max_uses: inviteUses, expires_hours: inviteHours }),
-                    });
-                    if (res.ok) {
-                      setInviteNote('');
-                      refreshAdmin();
-                      showNotice(zh ? '邀请码已生成' : 'Invite created');
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 px-4 h-9 rounded-xl bg-cyan-500 text-slate-950 font-semibold cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  {zh ? '生成邀请码' : 'Create'}
-                </button>
+            ) : adminTab === 'users' ? (
+              <div className="card shadow-sm">
+                <div className="card-header d-flex align-items-center justify-content-between">
+                  <span className="fw-semibold d-flex align-items-center gap-2">
+                    <i className="bi bi-people text-primary" />
+                    <span>{zh ? '用户列表' : 'Users'}</span>
+                  </span>
+                  <span className="text-body-secondary small">{zh ? `共 ${overview.users.length} 个账号` : `${overview.users.length} users`}</span>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>{zh ? '用户名' : 'Username'}</th>
+                        <th>{zh ? '显示昵称' : 'Display Name'}</th>
+                        <th>{zh ? '邮箱' : 'Email'}</th>
+                        <th>{zh ? '邮箱状态' : 'Verified'}</th>
+                        <th>{zh ? '角色' : 'Role'}</th>
+                        <th>{zh ? '状态' : 'Status'}</th>
+                        <th>{zh ? '最近登录' : 'Last Login'}</th>
+                        <th className="text-end">{zh ? '操作' : 'Actions'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.users.map((u) => (
+                        <tr key={u.id}>
+                          <td className="font-mono-num text-body-secondary">{u.id}</td>
+                          <td className="font-mono-num fw-semibold">{u.username}</td>
+                          <td>{u.display_name}</td>
+                          <td className="font-mono-num small">{u.email}</td>
+                          <td>
+                            {u.email_verified ? (
+                              <span className="badge text-bg-success">{zh ? '已验证' : 'Verified'}</span>
+                            ) : (
+                              <span className="badge text-bg-secondary">{zh ? '未验证' : 'Unverified'}</span>
+                            )}
+                          </td>
+                          <td>
+                            <span className={`badge ${u.role === 'admin' ? 'text-bg-primary' : 'text-bg-secondary'}`}>
+                              {u.role}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`badge ${u.status === 'active' ? 'text-bg-success' : 'text-bg-danger'}`}>
+                              {u.status}
+                            </span>
+                          </td>
+                          <td className="font-mono-num small text-body-secondary">{formatTs(u.last_login_at)}</td>
+                          <td className="text-end text-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => openEditUserModal(u)}
+                              className="btn btn-sm btn-outline-primary me-1"
+                              title={zh ? '编辑用户' : 'Edit User'}
+                            >
+                              <i className="bi bi-pencil-square me-1" />
+                              {zh ? '编辑' : 'Edit'}
+                            </button>
+                            {u.username !== user.username && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setModal({
+                                    type: 'confirmDelete',
+                                    kind: 'user',
+                                    id: String(u.id),
+                                    label: `@${u.username}`,
+                                  })
+                                }
+                                className="btn btn-sm btn-outline-danger"
+                                title={zh ? '删除用户' : 'Delete User'}
+                              >
+                                <i className="bi bi-trash" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-              <div className="space-y-2 text-xs font-mono-num">
-                {overview.invites.map((inv) => {
-                  const link = `${window.location.origin}/#/register?invite=${inv.code}`;
-                  return (
-                    <div
-                      key={inv.code}
-                      className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--bg-canvas)]/55 border border-[var(--border-subtle)]"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="text-cyan-300 font-semibold">{inv.code}</span>
-                        <span className="text-[var(--text-muted)]">
-                          {inv.uses}/{inv.max_uses || '∞'}
-                        </span>
-                        {inv.note && <span className="text-[var(--text-secondary)]">{inv.note}</span>}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(link);
-                            setCopiedCode(inv.code);
-                            setTimeout(() => setCopiedCode(''), 1800);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg bg-[var(--bg-chip)] border border-[var(--border-subtle)] text-[var(--text-secondary)] cursor-pointer"
-                        >
-                          {copiedCode === inv.code ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                          {zh ? '复制链接' : 'Copy URL'}
-                        </button>
-                        <button
-                          onClick={async () => {
-                            await fetch(`./api/admin/invites?code=${encodeURIComponent(inv.code)}`, { method: 'DELETE' });
-                            refreshAdmin();
-                          }}
-                          className="px-2 h-7 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/25 cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Users */}
-            <div className="orbital-card rounded-2xl p-5 space-y-3">
-              <h2 className="font-display font-semibold text-sm flex items-center gap-2">
-                <Users className="w-4 h-4 text-indigo-400" />
-                {zh ? '用户列表' : 'Users'} ({overview.users.length})
-              </h2>
-              <div className="space-y-2 text-xs">
-                {overview.users.map((u) => (
-                  <div
-                    key={u.id}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--bg-canvas)]/55 border border-[var(--border-subtle)]"
+            ) : adminTab === 'invites' ? (
+              <div className="card shadow-sm">
+                <div className="card-header d-flex align-items-center justify-content-between">
+                  <span className="fw-semibold d-flex align-items-center gap-2">
+                    <i className="bi bi-ticket-perforated text-primary" />
+                    <span>{zh ? '邀请码管理' : 'Invite Codes'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openCreateInviteModal}
+                    className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
                   >
-                    <div className="font-mono-num">
-                      <span className="font-semibold text-[var(--text-primary)]">{u.username}</span>
-                      <span className="text-[var(--text-muted)] ml-2">{u.email}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={u.role}
-                        onChange={async (e) => {
-                          await fetch('./api/admin/user', {
-                            method: 'PUT',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ id: u.id, role: e.target.value, status: u.status }),
-                          });
-                          refreshAdmin();
-                        }}
-                        className="h-7 px-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono-num"
-                      >
-                        <option value="user">user</option>
-                        <option value="admin">admin</option>
-                      </select>
-                      <select
-                        value={u.status}
-                        onChange={async (e) => {
-                          await fetch('./api/admin/user', {
-                            method: 'PUT',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ id: u.id, role: u.role, status: e.target.value }),
-                          });
-                          refreshAdmin();
-                        }}
-                        className="h-7 px-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono-num"
-                      >
-                        <option value="active">active</option>
-                        <option value="disabled">disabled</option>
-                      </select>
-                      {u.username !== user.username && (
-                        <button
-                          onClick={async () => {
-                            await fetch(`./api/admin/user?id=${u.id}`, { method: 'DELETE' });
-                            refreshAdmin();
-                          }}
-                          className="px-2 h-7 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/25 cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
+                    <i className="bi bi-plus-lg" />
+                    <span>{zh ? '新增邀请码' : 'New Invite'}</span>
+                  </button>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>{zh ? '邀请码' : 'Code'}</th>
+                        <th>{zh ? '已用 / 上限' : 'Uses'}</th>
+                        <th>{zh ? '过期时间' : 'Expires'}</th>
+                        <th>{zh ? '备注' : 'Note'}</th>
+                        <th>{zh ? '创建者' : 'Created By'}</th>
+                        <th className="text-end">{zh ? '操作' : 'Actions'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.invites.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="text-center py-4 text-body-secondary">
+                            {zh ? '暂无邀请码，点击右上角「新增邀请码」创建' : 'No invite codes'}
+                          </td>
+                        </tr>
+                      ) : (
+                        overview.invites.map((inv) => {
+                          const link = `${window.location.origin}/#/register?invite=${inv.code}`;
+                          const copied = copiedKey === `inv:${inv.code}`;
+                          return (
+                            <tr key={inv.code}>
+                              <td className="font-mono-num fw-semibold text-primary">{inv.code}</td>
+                              <td className="font-mono-num">
+                                {inv.uses} / {inv.max_uses || '∞'}
+                              </td>
+                              <td className="font-mono-num small text-body-secondary">
+                                {formatTs(inv.expires_at, zh ? '永不过期' : 'Never')}
+                              </td>
+                              <td>{inv.note || '-'}</td>
+                              <td className="font-mono-num small">{inv.created_by}</td>
+                              <td className="text-end text-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => copyText(`inv:${inv.code}`, link)}
+                                  className="btn btn-sm btn-outline-secondary me-1"
+                                >
+                                  <i className={`bi ${copied ? 'bi-check2 text-success' : 'bi-clipboard'} me-1`} />
+                                  {copied ? (zh ? '已复制' : 'Copied') : zh ? '复制链接' : 'Copy URL'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setModal({
+                                      type: 'confirmDelete',
+                                      kind: 'invite',
+                                      id: inv.code,
+                                      label: inv.code,
+                                    })
+                                  }
+                                  className="btn btn-sm btn-outline-danger"
+                                  title={zh ? '删除邀请码' : 'Delete Invite'}
+                                >
+                                  <i className="bi bi-trash" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
-                    </div>
-                  </div>
-                ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-
-            {/* OAuth Clients */}
-            <div className="orbital-card rounded-2xl p-5 space-y-3">
-              <h2 className="font-display font-semibold text-sm">
-                {zh ? 'OAuth2 / OIDC 接入应用' : 'OAuth2 / OIDC Clients'}
-              </h2>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <input
-                  value={clientName}
-                  onChange={(e) => setClientName(e.target.value)}
-                  placeholder={zh ? '应用名称' : 'App name'}
-                  className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
-                />
-                <input
-                  value={clientRedirect}
-                  onChange={(e) => setClientRedirect(e.target.value)}
-                  placeholder={zh ? '回调 URL (https://...)' : 'Redirect URI'}
-                  className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] flex-1 min-w-[200px]"
-                />
-                <button
-                  onClick={async () => {
-                    const res = await fetch('./api/admin/clients', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ name: clientName, redirect_uris: clientRedirect }),
-                    });
-                    if (res.ok) {
-                      setClientName('');
-                      setClientRedirect('');
-                      refreshAdmin();
-                    }
-                  }}
-                  className="px-4 h-9 rounded-xl bg-cyan-500 text-slate-950 font-semibold cursor-pointer"
-                >
-                  {zh ? '添加应用' : 'Add Client'}
-                </button>
-              </div>
-              <div className="space-y-2 text-xs font-mono-num">
-                {overview.clients.map((c) => (
-                  <div
-                    key={c.client_id}
-                    className="p-2.5 rounded-xl bg-[var(--bg-canvas)]/55 border border-[var(--border-subtle)] flex flex-wrap justify-between gap-2"
+            ) : adminTab === 'clients' ? (
+              <div className="card shadow-sm">
+                <div className="card-header d-flex align-items-center justify-content-between">
+                  <span className="fw-semibold d-flex align-items-center gap-2">
+                    <i className="bi bi-app-indicator text-primary" />
+                    <span>{zh ? 'OAuth2 / OIDC 接入应用' : 'OAuth2 / OIDC Clients'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openCreateClientModal}
+                    className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
                   >
-                    <div>
-                      <span className="font-semibold text-[var(--text-primary)]">{c.name}</span>
-                      <span className="text-cyan-300 ml-2">{c.client_id}</span>
-                      <span className="text-[var(--text-muted)] ml-2">{c.redirect_uris}</span>
-                    </div>
-                    <span className="text-[11px] text-[var(--text-muted)]">secret: {c.client_secret}</span>
-                  </div>
-                ))}
+                    <i className="bi bi-plus-lg" />
+                    <span>{zh ? '新增应用' : 'New Client'}</span>
+                  </button>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>{zh ? '应用名称' : 'Name'}</th>
+                        <th>Client ID</th>
+                        <th>Client Secret</th>
+                        <th>{zh ? '回调 URL' : 'Redirect URIs'}</th>
+                        <th className="text-end">{zh ? '操作' : 'Actions'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.clients.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="text-center py-4 text-body-secondary">
+                            {zh ? '暂无接入应用，点击右上角「新增应用」创建' : 'No OAuth clients'}
+                          </td>
+                        </tr>
+                      ) : (
+                        overview.clients.map((c: OAuthClient) => {
+                          const secCopied = copiedKey === `sec:${c.client_id}`;
+                          return (
+                            <tr key={c.client_id}>
+                              <td className="fw-semibold">{c.name}</td>
+                              <td className="font-mono-num small text-primary">{c.client_id}</td>
+                              <td className="font-mono-num small">
+                                <span className="me-2">{c.client_secret || '-'}</span>
+                                {c.client_secret && (
+                                  <button
+                                    type="button"
+                                    onClick={() => copyText(`sec:${c.client_id}`, c.client_secret || '')}
+                                    className="btn btn-sm btn-outline-secondary py-0 px-1"
+                                    title={zh ? '复制 Secret' : 'Copy Secret'}
+                                  >
+                                    <i className={`bi ${secCopied ? 'bi-check2 text-success' : 'bi-clipboard'}`} />
+                                  </button>
+                                )}
+                              </td>
+                              <td className="font-mono-num small text-body-secondary">{c.redirect_uris}</td>
+                              <td className="text-end">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setModal({
+                                      type: 'confirmDelete',
+                                      kind: 'client',
+                                      id: c.client_id,
+                                      label: c.name,
+                                    })
+                                  }
+                                  className="btn btn-sm btn-outline-danger"
+                                  title={zh ? '删除应用' : 'Delete Client'}
+                                >
+                                  <i className="bi bi-trash" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="card shadow-sm">
+                <div className="card-header d-flex align-items-center justify-content-between">
+                  <span className="fw-semibold d-flex align-items-center gap-2">
+                    <i className="bi bi-journal-text text-primary" />
+                    <span>{zh ? '最近审计日志' : 'Recent Audit Logs'}</span>
+                  </span>
+                  <span className="text-body-secondary small">{zh ? '最多显示最近 40 条' : 'Latest 40 entries'}</span>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>{zh ? '时间' : 'Time'}</th>
+                        <th>{zh ? '操作者' : 'Actor'}</th>
+                        <th>{zh ? '事件' : 'Action'}</th>
+                        <th>{zh ? '详情' : 'Detail'}</th>
+                        <th>IP</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.audit_logs.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="text-center py-4 text-body-secondary">
+                            {zh ? '暂无日志' : 'No logs'}
+                          </td>
+                        </tr>
+                      ) : (
+                        overview.audit_logs.map((log) => (
+                          <tr key={log.id}>
+                            <td className="font-mono-num small text-body-secondary text-nowrap">{formatTs(log.ts)}</td>
+                            <td className="font-mono-num small fw-semibold">{log.actor}</td>
+                            <td>
+                              <span className="badge text-bg-secondary font-mono-num">{log.action}</span>
+                            </td>
+                            <td className="font-mono-num small">{log.detail || '-'}</td>
+                            <td className="font-mono-num small text-body-secondary">{log.ip || '-'}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
-          /* User Hub & Connected Apps */
-          <div className="space-y-6">
-            <div className="orbital-card rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <div className="text-xs font-mono-num text-emerald-400 uppercase tracking-wider">
-                  ACTIVE SSO SESSION · .1X2Y.UK
-                </div>
-                <h1 className="font-display font-bold text-2xl text-[var(--text-primary)] mt-1">
-                  {user.display_name} <span className="text-base font-mono-num text-[var(--text-muted)]">@{user.username}</span>
-                </h1>
-                <div className="text-xs font-mono-num text-[var(--text-muted)] mt-1">
-                  {user.email} · {user.role.toUpperCase()}
+          /* User Hub — Tables Only */
+          <div className="vstack gap-4">
+            <div className="card shadow-sm">
+              <div className="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <span className="fw-semibold d-flex align-items-center gap-2">
+                  <i className="bi bi-person-vcard text-primary" />
+                  <span>{zh ? '账号信息' : 'Account Details'}</span>
+                </span>
+                <div className="d-flex gap-2">
+                  <button
+                    type="button"
+                    onClick={openEditProfileModal}
+                    className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                  >
+                    <i className="bi bi-pencil-square" />
+                    <span>{zh ? '编辑资料' : 'Edit Profile'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openChangePasswordModal}
+                    className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                  >
+                    <i className="bi bi-key" />
+                    <span>{zh ? '修改密码' : 'Change Password'}</span>
+                  </button>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href="https://pulse.1x2y.uk/"
-                  className="inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs"
-                >
-                  <Activity className="w-4 h-4" />
-                  {zh ? '进入 VPS Pulse 探针面板' : 'Open VPS Pulse'}
-                </a>
-                <a
-                  href="https://pulse.1x2y.uk/#/join"
-                  className="inline-flex items-center gap-2 px-4 h-10 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)]/70 text-xs font-medium text-[var(--text-primary)]"
-                >
-                  {zh ? '挂载我的 VPS 探针' : 'Connect My VPS'}
-                </a>
+              <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '220px' }}>{zh ? '字段' : 'Field'}</th>
+                      <th>{zh ? '内容' : 'Value'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="text-body-secondary">{zh ? '用户名' : 'Username'}</td>
+                      <td className="font-mono-num fw-semibold">@{user.username}</td>
+                    </tr>
+                    <tr>
+                      <td className="text-body-secondary">{zh ? '显示昵称' : 'Display Name'}</td>
+                      <td>{user.display_name}</td>
+                    </tr>
+                    <tr>
+                      <td className="text-body-secondary">{zh ? '电子邮箱' : 'Email'}</td>
+                      <td className="font-mono-num">
+                        <span className="me-2">{user.email}</span>
+                        {user.email_verified ? (
+                          <span className="badge text-bg-success">{zh ? '已验证' : 'Verified'}</span>
+                        ) : (
+                          <span className="badge text-bg-secondary">{zh ? '未验证' : 'Unverified'}</span>
+                        )}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="text-body-secondary">{zh ? '角色权限' : 'Role'}</td>
+                      <td>
+                        <span className={`badge ${user.role === 'admin' ? 'text-bg-primary' : 'text-bg-secondary'}`}>
+                          {user.role.toUpperCase()}
+                        </span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="text-body-secondary">{zh ? '账号状态' : 'Status'}</td>
+                      <td>
+                        <span className={`badge ${user.status === 'active' ? 'text-bg-success' : 'text-bg-danger'}`}>
+                          {user.status.toUpperCase()}
+                        </span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="text-body-secondary">{zh ? '最近登录' : 'Last Login'}</td>
+                      <td className="font-mono-num small text-body-secondary">{formatTs(user.last_login_at)}</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const res = await fetch('./api/me/profile', {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ display_name: profName, email: profEmail }),
-                  });
-                  if (res.ok) {
-                    await refreshMe();
-                    showNotice(zh ? '个人资料已更新' : 'Profile updated');
-                  }
-                }}
-                className="orbital-card rounded-2xl p-5 space-y-3 text-xs"
-              >
-                <h2 className="font-display font-semibold text-sm text-[var(--text-primary)]">
-                  {zh ? '个人资料' : 'Profile'}
-                </h2>
-                <input
-                  value={profName}
-                  onChange={(e) => setProfName(e.target.value)}
-                  placeholder={zh ? '显示昵称' : 'Display Name'}
-                  className="w-full h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
-                />
-                <input
-                  type="email"
-                  value={profEmail}
-                  onChange={(e) => setProfEmail(e.target.value)}
-                  placeholder={zh ? '电子邮箱' : 'Email'}
-                  className="w-full h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
-                />
-                <button
-                  type="submit"
-                  className="px-4 h-9 rounded-xl bg-cyan-500 text-slate-950 font-semibold cursor-pointer"
-                >
-                  {zh ? '保存资料' : 'Save Profile'}
-                </button>
-              </form>
-
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setErr('');
-                  const res = await fetch('./api/me/password', {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ old_password: oldPw, new_password: newPw }),
-                  });
-                  const d = await res.json();
-                  if (!res.ok) {
-                    setErr(d.error || 'Failed');
-                    return;
-                  }
-                  setOldPw('');
-                  setNewPw('');
-                  showNotice(zh ? '密码已修改' : 'Password updated');
-                }}
-                className="orbital-card rounded-2xl p-5 space-y-3 text-xs"
-              >
-                <h2 className="font-display font-semibold text-sm text-[var(--text-primary)]">
-                  {zh ? '修改密码' : 'Change Password'}
-                </h2>
-                <input
-                  type="password"
-                  value={oldPw}
-                  onChange={(e) => setOldPw(e.target.value)}
-                  placeholder={zh ? '当前密码' : 'Current password'}
-                  className="w-full h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
-                  required
-                />
-                <input
-                  type="password"
-                  value={newPw}
-                  onChange={(e) => setNewPw(e.target.value)}
-                  placeholder={zh ? '新密码（至少 6 位）' : 'New password'}
-                  className="w-full h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
-                  required
-                />
-                {err && <div className="text-rose-400">{err}</div>}
-                <button
-                  type="submit"
-                  className="px-4 h-9 rounded-xl bg-indigo-500 text-white font-semibold cursor-pointer"
-                >
-                  {zh ? '更新密码' : 'Update Password'}
-                </button>
-              </form>
+            <div className="card shadow-sm">
+              <div className="card-header d-flex align-items-center gap-2 fw-semibold">
+                <i className="bi bi-grid text-primary" />
+                <span>{zh ? '关联服务与接口' : 'Connected Services'}</span>
+              </div>
+              <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>{zh ? '服务名称' : 'Service'}</th>
+                      <th>{zh ? '地址' : 'Endpoint'}</th>
+                      <th className="text-end">{zh ? '操作' : 'Action'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="fw-semibold">
+                        <i className="bi bi-activity text-primary me-2" />
+                        {zh ? 'VPS Pulse 探针面板' : 'VPS Pulse Dashboard'}
+                      </td>
+                      <td className="font-mono-num small text-body-secondary">https://pulse.1x2y.uk/</td>
+                      <td className="text-end">
+                        <a href="https://pulse.1x2y.uk/" className="btn btn-sm btn-outline-primary">
+                          <i className="bi bi-box-arrow-up-right me-1" />
+                          {zh ? '打开' : 'Open'}
+                        </a>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="fw-semibold">
+                        <i className="bi bi-hdd-network text-info me-2" />
+                        {zh ? '挂载我的 VPS 探针' : 'Connect My VPS Node'}
+                      </td>
+                      <td className="font-mono-num small text-body-secondary">https://pulse.1x2y.uk/#/join</td>
+                      <td className="text-end">
+                        <a href="https://pulse.1x2y.uk/#/join" className="btn btn-sm btn-outline-primary">
+                          <i className="bi bi-box-arrow-up-right me-1" />
+                          {zh ? '前往' : 'Open'}
+                        </a>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="fw-semibold">
+                        <i className="bi bi-braces text-secondary me-2" />
+                        OIDC Discovery
+                      </td>
+                      <td className="font-mono-num small text-body-secondary">/.well-known/openid-configuration</td>
+                      <td className="text-end">
+                        <a href="/.well-known/openid-configuration" target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-secondary">
+                          <i className="bi bi-box-arrow-up-right me-1" />
+                          {zh ? '查看' : 'View'}
+                        </a>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
       </main>
+
+      {/* Hub: Edit Profile Modal */}
+      <BsModal
+        show={modal?.type === 'editProfile'}
+        title={zh ? '编辑个人资料' : 'Edit Profile'}
+        icon="bi-pencil-square"
+        onClose={closeModal}
+      >
+        <form onSubmit={submitEditProfile}>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '显示昵称' : 'Display Name'}</label>
+            <input
+              value={profName}
+              onChange={(e) => setProfName(e.target.value)}
+              className="form-control"
+              required
+            />
+          </div>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '电子邮箱' : 'Email'}</label>
+            <input
+              type="email"
+              value={profEmail}
+              onChange={(e) => setProfEmail(e.target.value)}
+              className="form-control"
+              required
+            />
+          </div>
+          {modalErr && <div className="alert alert-danger py-2 small">{modalErr}</div>}
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" onClick={closeModal} className="btn btn-outline-secondary">
+              {zh ? '取消' : 'Cancel'}
+            </button>
+            <button type="submit" disabled={modalBusy} className="btn btn-primary">
+              {modalBusy ? (zh ? '保存中...' : 'Saving...') : zh ? '保存资料' : 'Save Profile'}
+            </button>
+          </div>
+        </form>
+      </BsModal>
+
+      {/* Hub: Change Password Modal */}
+      <BsModal
+        show={modal?.type === 'changePassword'}
+        title={zh ? '修改登录密码' : 'Change Password'}
+        icon="bi-key"
+        onClose={closeModal}
+      >
+        <form onSubmit={submitChangePassword}>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '当前密码' : 'Current Password'}</label>
+            <input
+              type="password"
+              value={oldPw}
+              onChange={(e) => setOldPw(e.target.value)}
+              className="form-control"
+              required
+            />
+          </div>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '新密码（至少 6 位）' : 'New Password (min 6 chars)'}</label>
+            <input
+              type="password"
+              value={newPw}
+              onChange={(e) => setNewPw(e.target.value)}
+              className="form-control"
+              required
+            />
+          </div>
+          {modalErr && <div className="alert alert-danger py-2 small">{modalErr}</div>}
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" onClick={closeModal} className="btn btn-outline-secondary">
+              {zh ? '取消' : 'Cancel'}
+            </button>
+            <button type="submit" disabled={modalBusy} className="btn btn-primary">
+              {modalBusy ? (zh ? '更新中...' : 'Updating...') : zh ? '更新密码' : 'Update Password'}
+            </button>
+          </div>
+        </form>
+      </BsModal>
+
+      {/* Admin: Edit Global Settings Modal */}
+      <BsModal
+        show={modal?.type === 'editSettings'}
+        title={zh ? '修改全局配置' : 'Edit Global Settings'}
+        icon="bi-sliders"
+        onClose={closeModal}
+      >
+        <form onSubmit={submitEditSettings}>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '站点标题' : 'Site Title'}</label>
+            <input
+              value={setSiteTitle}
+              onChange={(e) => setSetSiteTitle(e.target.value)}
+              className="form-control"
+              required
+            />
+          </div>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '站点副标题' : 'Site Subtitle'}</label>
+            <input
+              value={setSiteSubtitle}
+              onChange={(e) => setSetSiteSubtitle(e.target.value)}
+              className="form-control"
+              required
+            />
+          </div>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '注册策略' : 'Registration Mode'}</label>
+            <select
+              value={setRegMode}
+              onChange={(e) => setSetRegMode(e.target.value as RegistrationMode)}
+              className="form-select"
+            >
+              <option value="open">{zh ? '开放注册 (anyone)' : 'Open'}</option>
+              <option value="invite">{zh ? '邀请码注册 (推荐)' : 'Invite Only'}</option>
+              <option value="closed">{zh ? '关闭注册' : 'Closed'}</option>
+            </select>
+          </div>
+          <div className="form-check form-switch mb-3">
+            <input
+              id="switchEmailVerify"
+              type="checkbox"
+              role="switch"
+              checked={setReqEmailVerify}
+              onChange={(e) => setSetReqEmailVerify(e.target.checked)}
+              className="form-check-input"
+            />
+            <label htmlFor="switchEmailVerify" className="form-check-label small">
+              {zh ? '注册时强制邮箱验证码校验' : 'Require email verification code on registration'}
+            </label>
+          </div>
+          {modalErr && <div className="alert alert-danger py-2 small">{modalErr}</div>}
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" onClick={closeModal} className="btn btn-outline-secondary">
+              {zh ? '取消' : 'Cancel'}
+            </button>
+            <button type="submit" disabled={modalBusy} className="btn btn-primary">
+              {modalBusy ? (zh ? '保存中...' : 'Saving...') : zh ? '保存配置' : 'Save Settings'}
+            </button>
+          </div>
+        </form>
+      </BsModal>
+
+      {/* Admin: Send Test Email Modal */}
+      <BsModal
+        show={modal?.type === 'testEmail'}
+        title={zh ? '发送 Resend 测试邮件' : 'Send Resend Test Email'}
+        icon="bi-send"
+        onClose={closeModal}
+      >
+        <form onSubmit={submitTestEmail}>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '收件电子邮箱' : 'Recipient Email'}</label>
+            <input
+              type="email"
+              value={testEmailTo}
+              onChange={(e) => setTestEmailTo(e.target.value)}
+              placeholder="hi@1x2y.uk"
+              className="form-control font-mono-num"
+              required
+            />
+          </div>
+          {modalErr && <div className="alert alert-danger py-2 small">{modalErr}</div>}
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" onClick={closeModal} className="btn btn-outline-secondary">
+              {zh ? '取消' : 'Cancel'}
+            </button>
+            <button type="submit" disabled={modalBusy} className="btn btn-success">
+              <i className="bi bi-send me-1" />
+              {modalBusy ? (zh ? '发送中...' : 'Sending...') : zh ? '发送测试邮件' : 'Send Test'}
+            </button>
+          </div>
+        </form>
+      </BsModal>
+
+      {/* Admin: Edit User Modal */}
+      <BsModal
+        show={modal?.type === 'editUser'}
+        title={zh ? '编辑用户权限与状态' : 'Edit User'}
+        icon="bi-person-gear"
+        onClose={closeModal}
+      >
+        {modal?.type === 'editUser' && (
+          <form onSubmit={submitEditUser}>
+            <div className="mb-3 p-2 rounded border bg-body-tertiary font-mono-num small">
+              <div>@{modal.target.username}</div>
+              <div className="text-body-secondary">{modal.target.email}</div>
+            </div>
+            <div className="mb-3">
+              <label className="form-label small">{zh ? '角色' : 'Role'}</label>
+              <select
+                value={editUserRole}
+                onChange={(e) => setEditUserRole(e.target.value as 'admin' | 'user')}
+                className="form-select"
+              >
+                <option value="user">user</option>
+                <option value="admin">admin</option>
+              </select>
+            </div>
+            <div className="mb-3">
+              <label className="form-label small">{zh ? '账号状态' : 'Status'}</label>
+              <select
+                value={editUserStatus}
+                onChange={(e) => setEditUserStatus(e.target.value as 'active' | 'disabled')}
+                className="form-select"
+              >
+                <option value="active">active</option>
+                <option value="disabled">disabled</option>
+              </select>
+            </div>
+            {modalErr && <div className="alert alert-danger py-2 small">{modalErr}</div>}
+            <div className="d-flex justify-content-end gap-2">
+              <button type="button" onClick={closeModal} className="btn btn-outline-secondary">
+                {zh ? '取消' : 'Cancel'}
+              </button>
+              <button type="submit" disabled={modalBusy} className="btn btn-primary">
+                {modalBusy ? (zh ? '保存中...' : 'Saving...') : zh ? '保存修改' : 'Save User'}
+              </button>
+            </div>
+          </form>
+        )}
+      </BsModal>
+
+      {/* Admin: Create Invite Modal */}
+      <BsModal
+        show={modal?.type === 'createInvite'}
+        title={zh ? '新增邀请码' : 'Create Invite Code'}
+        icon="bi-ticket-perforated"
+        onClose={closeModal}
+      >
+        <form onSubmit={submitCreateInvite}>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '备注（可选）' : 'Note (optional)'}</label>
+            <input
+              value={inviteNote}
+              onChange={(e) => setInviteNote(e.target.value)}
+              placeholder={zh ? '如：发给朋友' : 'e.g. For friend'}
+              className="form-control"
+            />
+          </div>
+          <div className="row g-2 mb-3">
+            <div className="col-6">
+              <label className="form-label small">{zh ? '可用次数' : 'Max Uses'}</label>
+              <input
+                type="number"
+                min={1}
+                value={inviteUses}
+                onChange={(e) => setInviteUses(Number(e.target.value) || 1)}
+                className="form-control font-mono-num"
+                required
+              />
+            </div>
+            <div className="col-6">
+              <label className="form-label small">{zh ? '有效小时（0=永久）' : 'Expires Hours (0=never)'}</label>
+              <input
+                type="number"
+                min={0}
+                value={inviteHours}
+                onChange={(e) => setInviteHours(Number(e.target.value) || 0)}
+                className="form-control font-mono-num"
+                required
+              />
+            </div>
+          </div>
+          {modalErr && <div className="alert alert-danger py-2 small">{modalErr}</div>}
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" onClick={closeModal} className="btn btn-outline-secondary">
+              {zh ? '取消' : 'Cancel'}
+            </button>
+            <button type="submit" disabled={modalBusy} className="btn btn-primary">
+              <i className="bi bi-plus-lg me-1" />
+              {modalBusy ? (zh ? '生成中...' : 'Creating...') : zh ? '生成邀请码' : 'Create Invite'}
+            </button>
+          </div>
+        </form>
+      </BsModal>
+
+      {/* Admin: Create OAuth Client Modal */}
+      <BsModal
+        show={modal?.type === 'createClient'}
+        title={zh ? '新增 OAuth2 / OIDC 应用' : 'Add OAuth Client'}
+        icon="bi-app-indicator"
+        onClose={closeModal}
+      >
+        <form onSubmit={submitCreateClient}>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '应用名称' : 'Application Name'}</label>
+            <input
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+              placeholder={zh ? '如：VPS Pulse' : 'e.g. My App'}
+              className="form-control"
+              required
+            />
+          </div>
+          <div className="mb-3">
+            <label className="form-label small">{zh ? '回调 URL' : 'Redirect URIs'}</label>
+            <input
+              value={clientRedirect}
+              onChange={(e) => setClientRedirect(e.target.value)}
+              placeholder="https://app.1x2y.uk/callback"
+              className="form-control font-mono-num"
+              required
+            />
+          </div>
+          {modalErr && <div className="alert alert-danger py-2 small">{modalErr}</div>}
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" onClick={closeModal} className="btn btn-outline-secondary">
+              {zh ? '取消' : 'Cancel'}
+            </button>
+            <button type="submit" disabled={modalBusy} className="btn btn-primary">
+              <i className="bi bi-plus-lg me-1" />
+              {modalBusy ? (zh ? '添加中...' : 'Creating...') : zh ? '添加应用' : 'Add Client'}
+            </button>
+          </div>
+        </form>
+      </BsModal>
+
+      {/* Admin: Confirm Delete Modal */}
+      <BsModal
+        show={modal?.type === 'confirmDelete'}
+        title={zh ? '确认删除' : 'Confirm Delete'}
+        icon="bi-exclamation-triangle"
+        size="sm"
+        onClose={closeModal}
+      >
+        {modal?.type === 'confirmDelete' && (
+          <div>
+            <p className="small mb-3">
+              {zh ? '确定要删除 ' : 'Delete '}
+              <strong className="font-mono-num">{modal.label}</strong>
+              {zh ? ' 吗？此操作不可恢复。' : '? This action cannot be undone.'}
+            </p>
+            {modalErr && <div className="alert alert-danger py-2 small">{modalErr}</div>}
+            <div className="d-flex justify-content-end gap-2">
+              <button type="button" onClick={closeModal} className="btn btn-outline-secondary">
+                {zh ? '取消' : 'Cancel'}
+              </button>
+              <button type="button" disabled={modalBusy} onClick={submitConfirmDelete} className="btn btn-danger">
+                <i className="bi bi-trash me-1" />
+                {modalBusy ? (zh ? '删除中...' : 'Deleting...') : zh ? '确认删除' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        )}
+      </BsModal>
     </div>
   );
 }

@@ -15,6 +15,7 @@ export interface AuthUser {
   display_name: string;
   role: 'admin' | 'user';
   status: 'active' | 'disabled';
+  email_verified?: boolean;
   created_at: number;
   last_login_at: number;
 }
