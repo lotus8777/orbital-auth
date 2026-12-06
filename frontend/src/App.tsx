@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BsModal } from './components/BsModal';
 import { AdminOverview, AuthConfig, AuthUser, OAuthClient, RegistrationMode } from './types';
 
@@ -112,6 +112,7 @@ export function App() {
 
   // OAuth Authorize state
   const [oauthClientName, setOauthClientName] = useState('');
+  const autoApprovedRef = useRef('');
 
   const zh = lang === 'zh';
 
@@ -263,6 +264,7 @@ export function App() {
       return;
     }
     if (data.redirect_url) {
+      await refreshMe();
       window.location.href = data.redirect_url;
       return;
     }
@@ -323,6 +325,7 @@ export function App() {
       return;
     }
     if (data.redirect_url) {
+      await refreshMe();
       window.location.href = data.redirect_url;
       return;
     }
@@ -362,11 +365,7 @@ export function App() {
     navigate('#/login');
   };
 
-  const handleApproveOAuth = async () => {
-    const cid = route.params.get('client_id') || '';
-    const ruri = route.params.get('redirect_uri') || '';
-    const state = route.params.get('state') || '';
-    const scope = route.params.get('scope') || 'openid profile email';
+  const approveOAuth = useCallback(async (cid: string, ruri: string, state: string, scope: string) => {
     const res = await fetch('./api/oauth/approve', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -381,7 +380,29 @@ export function App() {
     url.searchParams.set('code', data.code);
     if (state) url.searchParams.set('state', state);
     window.location.href = url.toString();
+  }, [zh]);
+
+  const handleApproveOAuth = async () => {
+    const cid = route.params.get('client_id') || '';
+    const ruri = route.params.get('redirect_uri') || '';
+    const state = route.params.get('state') || '';
+    const scope = route.params.get('scope') || 'openid profile email';
+    await approveOAuth(cid, ruri, state, scope);
   };
+
+  useEffect(() => {
+    if (loading || !user || route.view !== 'authorize') return;
+    if (route.params.get('auto') !== '1') return;
+    const cid = route.params.get('client_id') || '';
+    const ruri = route.params.get('redirect_uri') || '';
+    const state = route.params.get('state') || '';
+    const scope = route.params.get('scope') || 'openid profile email';
+    if (!cid || !ruri) return;
+    const key = `${cid}|${state}|${ruri}`;
+    if (autoApprovedRef.current === key) return;
+    autoApprovedRef.current = key;
+    void approveOAuth(cid, ruri, state, scope);
+  }, [loading, user, route, approveOAuth]);
 
   // Modal openers
   const openEditProfileModal = () => {
