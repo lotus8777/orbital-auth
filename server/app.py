@@ -25,6 +25,10 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
     mimetypes.add_type("image/svg+xml", ".svg")
     mimetypes.add_type("font/woff2", ".woff2")
     mimetypes.add_type("font/woff", ".woff")
+    mimetypes.add_type("video/mp4", ".mp4")
+    mimetypes.add_type("image/webp", ".webp")
+    mimetypes.add_type("image/png", ".png")
+    mimetypes.add_type("image/jpeg", ".jpg")
 
     class AuthHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -601,7 +605,13 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
         def _serve_file(self, file_path: Path, content_type: str | None = None) -> None:
             data = file_path.read_bytes()
             ctype = content_type or (mimetypes.guess_type(str(file_path))[0] or "application/octet-stream")
-            cc = "public, max-age=31536000, immutable" if "/assets/" in file_path.as_posix() else "no-cache"
+            posix_p = file_path.as_posix()
+            if "/assets/" in posix_p:
+                cc = "public, max-age=31536000, immutable"
+            elif "/static/" in posix_p:
+                cc = "public, max-age=86400"
+            else:
+                cc = "no-cache"
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))

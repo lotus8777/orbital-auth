@@ -617,202 +617,153 @@ export function App() {
     );
   };
 
-  const showTopNavPills = Boolean(user && route.view !== 'login' && route.view !== 'register' && route.view !== 'reset');
+  const isAuthPage =
+    !loading && (route.view === 'authorize' || !user || route.view === 'login' || route.view === 'register' || route.view === 'reset');
 
   return (
     <div className="min-vh-100 d-flex flex-column">
-      {/* Frosted Glass Console Header */}
-      <header className="panel-header">
-        <a
-          href="#/"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate('#/');
-          }}
-          className="logo-pill"
-        >
-          <span className="logo-icon-box">
-            <i className="bi bi-shield-lock-fill" />
-          </span>
-          <span>{config.site_title}</span>
-          <span className="badge-soft badge-soft-muted d-none d-lg-inline-flex">{config.site_subtitle}</span>
-        </a>
+      {isAuthPage ? (
+        <>
+          <video className="bg-video" autoPlay muted loop playsInline poster="./static/login-bg.webp">
+            <source src="./static/login-bg.mp4" type="video/mp4" />
+          </video>
+          <div className="bg-overlay" />
 
-        {showTopNavPills ? (
-          <nav className="panel-links panel-links-header justify-self-center">
-            <button
-              type="button"
-              onClick={() => navigate('#/')}
-              className={`panel-link ${route.view === 'hub' ? 'active' : ''}`}
-            >
-              <i className="bi bi-person-badge" />
-              <span>{zh ? '用户中心' : 'Hub'}</span>
-            </button>
-            {user?.role === 'admin' && (
+          <div className="auth-float-controls">
+            {user && (
               <button
                 type="button"
-                onClick={() => navigate('#/admin')}
-                className={`panel-link ${route.view === 'admin' ? 'active' : ''}`}
+                onClick={() => navigate('#/')}
+                className="auth-float-btn"
               >
-                <i className="bi bi-sliders" />
-                <span>{zh ? '管理后台' : 'Admin'}</span>
+                <i className="bi bi-person-badge" />
+                <span>{zh ? '返回中心' : 'Hub'}</span>
               </button>
             )}
-          </nav>
-        ) : (
-          <div />
-        )}
-
-        <div className="header-actions">
-          {user && (
-            <span className="user-chip d-none d-md-inline-flex font-mono-num">
-              <i className="bi bi-person-circle text-primary" />
-              <span>@{user.username}</span>
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => setLang(zh ? 'en' : 'zh')}
-            className="circle-btn"
-            title={zh ? 'Switch Language' : '切换语言'}
-          >
-            <span>{zh ? 'EN' : '中'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setDark(!dark)}
-            className="circle-btn"
-            title={dark ? (zh ? '切换浅色模式' : 'Light Mode') : zh ? '切换深色模式' : 'Dark Mode'}
-          >
-            <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill text-primary'}`} />
-          </button>
-          {user && (
             <button
               type="button"
-              onClick={handleLogout}
-              className="circle-btn circle-btn-danger"
-              title={zh ? '退出登录' : 'Sign Out'}
+              onClick={() => setLang(zh ? 'en' : 'zh')}
+              className="auth-float-btn"
+              title={zh ? 'Switch Language' : '切换语言'}
             >
-              <i className="bi bi-box-arrow-right" />
+              <span>{zh ? 'EN' : '中'}</span>
             </button>
-          )}
-        </div>
-      </header>
+            <button
+              type="button"
+              onClick={() => setDark(!dark)}
+              className="auth-float-btn"
+              title={dark ? (zh ? '切换浅色模式' : 'Light Mode') : zh ? '切换深色模式' : 'Dark Mode'}
+            >
+              <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill'}`} />
+            </button>
+          </div>
 
-      {/* Main Content */}
-      <main className="container py-4 flex-grow-1" style={{ maxWidth: '1240px' }}>
-        {notice && (
-          <div className="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
-            <i className="bi bi-check-circle-fill" />
-            <span>{notice}</span>
-            <button type="button" className="btn-close" aria-label="Close" onClick={() => setNotice('')} />
-          </div>
-        )}
-        {err && !['login', 'register', 'reset', 'authorize'].includes(route.view) && user && (
-          <div className="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
-            <i className="bi bi-exclamation-triangle-fill" />
-            <span>{err}</span>
-            <button type="button" className="btn-close" aria-label="Close" onClick={() => setErr('')} />
-          </div>
-        )}
-
-        {loading ? (
-          <div className="text-center py-5 text-body-secondary">
-            <div className="spinner-border spinner-border-sm me-2" role="status" />
-            <span>{zh ? '加载中...' : 'Loading...'}</span>
-          </div>
-        ) : route.view === 'authorize' ? (
-          user ? (
-            <div className="auth-shell">
-              <div className="auth-card">
-                <div className="auth-card-body">
-                  <div className="text-center mb-3">
-                    <span className="auth-emblem mb-3">
-                      <i className="bi bi-shield-check" />
-                    </span>
-                    <h1 className="h5 fw-bold mb-1">{zh ? '授权登录确认' : 'Authorize Application'}</h1>
-                    <p className="text-body-secondary small mb-0">
+          <main className="auth-shell">
+            {route.view === 'authorize' ? (
+              user ? (
+                <div className="auth-card">
+                  <div className="p-4 p-sm-5">
+                    <div className="text-center">
+                      <div className="auth-logo">
+                        <img
+                          src="./static/kitty-icon.png"
+                          alt=""
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      </div>
+                      <div className="auth-title">{zh ? '授权登录确认' : 'Authorize Application'}</div>
+                      <div className="auth-sub">
+                        {zh
+                          ? `应用「${oauthClientName}」请求访问你的 ${config.site_title} 身份信息`
+                          : `Application "${oauthClientName}" is requesting access to your ${config.site_title} identity.`}
+                      </div>
+                    </div>
+                    <div
+                      className="p-3 rounded-3 border font-mono-num small mb-3"
+                      style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.18)' }}
+                    >
+                      <div className="d-flex align-items-center gap-2">
+                        <i className="bi bi-person-circle" style={{ color: '#EC407A' }} />
+                        <span>
+                          {user.display_name} (@{user.username})
+                        </span>
+                      </div>
+                      <div className="d-flex align-items-center gap-2 opacity-75 mt-1">
+                        <i className="bi bi-envelope" />
+                        <span>{user.email}</span>
+                      </div>
+                    </div>
+                    {err && <div className="alert alert-danger py-2 small">{err}</div>}
+                    <div className="d-flex gap-2">
+                      <button type="button" onClick={handleApproveOAuth} className="btn auth-btn flex-grow-1">
+                        {zh ? '同意并继续' : 'Approve & Continue'}
+                      </button>
+                      <button type="button" onClick={() => navigate('#/')} className="btn btn-outline-light rounded-3">
+                        {zh ? '取消' : 'Cancel'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="auth-card">
+                  <div className="p-4 p-sm-5 text-center">
+                    <div className="auth-logo">
+                      <img
+                        src="./static/kitty-icon.png"
+                        alt=""
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    </div>
+                    <div className="auth-title">{zh ? '需要登录授权' : 'Sign In Required'}</div>
+                    <div className="auth-sub">
                       {zh
-                        ? `应用「${oauthClientName}」请求访问你的 ${config.site_title} 身份信息`
-                        : `Application "${oauthClientName}" is requesting access to your ${config.site_title} identity.`}
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-3 border bg-body-tertiary font-mono-num small mb-3">
-                    <div className="d-flex align-items-center gap-2">
-                      <i className="bi bi-person-circle text-primary" />
-                      <span>
-                        {user.display_name} (@{user.username})
-                      </span>
+                        ? '请先登录 1x2y 统一账号，再授权应用访问你的身份信息。'
+                        : 'Please sign in first to authorize this application.'}
                     </div>
-                    <div className="d-flex align-items-center gap-2 text-body-secondary mt-1">
-                      <i className="bi bi-envelope" />
-                      <span>{user.email}</span>
-                    </div>
-                  </div>
-                  {err && <div className="alert alert-danger py-2 small">{err}</div>}
-                  <div className="d-flex gap-2">
-                    <button type="button" onClick={handleApproveOAuth} className="btn btn-primary flex-grow-1">
-                      <i className="bi bi-check2-circle me-1" />
-                      {zh ? '同意并继续' : 'Approve & Continue'}
-                    </button>
-                    <button type="button" onClick={() => navigate('#/')} className="btn btn-outline-secondary">
-                      {zh ? '取消' : 'Cancel'}
+                    <button
+                      type="button"
+                      onClick={() => navigate(`#/login?return_to=${encodeURIComponent(window.location.href)}`)}
+                      className="btn auth-btn w-100"
+                    >
+                      {zh ? '前往登录' : 'Sign In'}
                     </button>
                   </div>
                 </div>
-              </div>
-            </div>
-          ) : (
-            <div className="auth-shell">
+              )
+            ) : route.view === 'reset' ? (
               <div className="auth-card">
-                <div className="auth-card-body text-center">
-                  <span className="auth-emblem mb-3">
-                    <i className="bi bi-person-lock" />
-                  </span>
-                  <h1 className="h5 fw-bold mb-2">{zh ? '需要登录授权' : 'Sign In Required'}</h1>
-                  <p className="text-body-secondary small mb-3">
-                    {zh ? '请先登录 1x2y 统一账号，再授权应用访问你的身份信息。' : 'Please sign in first to authorize this application.'}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`#/login?return_to=${encodeURIComponent(window.location.href)}`)}
-                    className="btn btn-primary w-100"
-                  >
-                    <i className="bi bi-box-arrow-in-right me-1" />
-                    {zh ? '前往登录' : 'Sign In'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )
-        ) : !user || route.view === 'login' || route.view === 'register' || route.view === 'reset' ? (
-          route.view === 'reset' ? (
-            <div className="auth-shell">
-              <div className="auth-card">
-                <form onSubmit={handleResetPassword} className="auth-card-body">
-                  <div className="text-center mb-4">
-                    <span className="auth-emblem mb-3">
-                      <i className="bi bi-key-fill" />
-                    </span>
-                    <h1 className="h5 fw-bold mb-1">{zh ? '通过邮箱重置密码' : 'Reset Password'}</h1>
-                    <p className="text-body-secondary small mb-0">
-                      {zh
-                        ? '接收 6 位邮箱验证码，重置后旧登录会话自动失效'
-                        : 'Receive a 6-digit code via email to set a new password'}
-                    </p>
-                  </div>
-                  {config.email_enabled === false ? (
-                    <div className="alert alert-warning small mb-3">
-                      <i className="bi bi-exclamation-circle me-2" />
-                      {zh
-                        ? '当前服务器未配置 Resend 邮件服务，请联系管理员协助重置密码。'
-                        : 'Email service is not configured on this server.'}
+                <div className="p-4 p-sm-5">
+                  <div className="text-center">
+                    <div className="auth-logo">
+                      <img
+                        src="./static/kitty-icon.png"
+                        alt=""
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
                     </div>
-                  ) : (
-                    <>
-                      <div className="mb-3">
-                        <label className="form-label small fw-medium">{zh ? '注册电子邮箱' : 'Registered Email'}</label>
-                        <div className="input-group">
+                    <div className="auth-title">{zh ? '忘记密码' : 'Reset Password'}</div>
+                    <div className="auth-sub">
+                      {zh ? '接收 6 位邮箱验证码，重置后旧会话自动失效' : 'Receive a 6-digit email code to set a new password'}
+                    </div>
+                  </div>
+                  <form onSubmit={handleResetPassword}>
+                    {notice && <div className="alert alert-success py-2 small">{notice}</div>}
+                    {err && <div className="alert alert-danger py-2 small">{err}</div>}
+                    {config.email_enabled === false ? (
+                      <div className="alert alert-warning py-2 small mb-3">
+                        {zh
+                          ? '当前服务器未配置 Resend 邮件服务，请联系管理员协助重置密码。'
+                          : 'Email service is not configured on this server.'}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="input-group mb-3">
                           <span className="input-group-text">
                             <i className="bi bi-envelope" />
                           </span>
@@ -820,22 +771,19 @@ export function App() {
                             type="email"
                             value={resetEmail}
                             onChange={(e) => setResetEmail(e.target.value)}
-                            placeholder="name@example.com"
+                            placeholder={zh ? '注册电子邮箱' : 'Registered email'}
                             className="form-control"
                             required
                           />
                         </div>
-                      </div>
-                      <div className="mb-3">
-                        <label className="form-label small fw-medium">{zh ? '6 位邮箱验证码' : '6-Digit Email Code'}</label>
-                        <div className="input-group">
+                        <div className="input-group mb-3">
                           <span className="input-group-text">
                             <i className="bi bi-shield-check" />
                           </span>
                           <input
                             value={resetCode}
                             onChange={(e) => setResetCode(e.target.value)}
-                            placeholder="000000"
+                            placeholder={zh ? '6 位邮箱验证码' : '6-digit email code'}
                             maxLength={6}
                             className="form-control font-mono-num"
                             required
@@ -844,15 +792,12 @@ export function App() {
                             type="button"
                             disabled={sendingCode || resetCooldown > 0 || !resetEmail.trim()}
                             onClick={() => sendVerifyCode(resetEmail, 'reset')}
-                            className="btn btn-outline-primary"
+                            className="btn auth-code-btn"
                           >
                             {resetCooldown > 0 ? `${resetCooldown}s` : zh ? '发送验证码' : 'Send Code'}
                           </button>
                         </div>
-                      </div>
-                      <div className="mb-3">
-                        <label className="form-label small fw-medium">{zh ? '新密码（至少 6 位）' : 'New Password (min 6 chars)'}</label>
-                        <div className="input-group">
+                        <div className="input-group mb-3">
                           <span className="input-group-text">
                             <i className="bi bi-lock" />
                           </span>
@@ -860,206 +805,190 @@ export function App() {
                             type="password"
                             value={resetNewPass}
                             onChange={(e) => setResetNewPass(e.target.value)}
+                            placeholder={zh ? '设置新密码（至少 6 位）' : 'New password (min 6 chars)'}
                             className="form-control"
                             required
                           />
                         </div>
-                      </div>
-                      {err && <div className="alert alert-danger py-2 small">{err}</div>}
-                      <button type="submit" className="btn btn-primary w-100 py-2 fw-semibold">
-                        <i className="bi bi-check2-circle me-1" />
-                        {zh ? '确认重置密码' : 'Reset Password'}
+                        <button type="submit" className="btn auth-btn w-100">
+                          {zh ? '确认重置密码' : 'Reset Password'}
+                        </button>
+                      </>
+                    )}
+                    <div className="text-center mt-3">
+                      <button
+                        type="button"
+                        onClick={() => navigate(returnTo ? `#/login?return_to=${encodeURIComponent(returnTo)}` : '#/login')}
+                        className="btn btn-link auth-link p-0"
+                      >
+                        {zh ? '返回登录' : 'Back to Login'}
                       </button>
-                    </>
-                  )}
-                  <div className="text-center mt-3 pt-2 border-top small">
-                    <button
-                      type="button"
-                      onClick={() => navigate(returnTo ? `#/login?return_to=${encodeURIComponent(returnTo)}` : '#/login')}
-                      className="btn btn-link btn-sm text-decoration-none p-0"
-                    >
-                      <i className="bi bi-arrow-left me-1" />
-                      {zh ? '返回登录' : 'Back to Sign In'}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          ) : route.view === 'register' ? (
-            <div className="auth-shell">
-              <div className="auth-card">
-                <form onSubmit={handleRegister} className="auth-card-body">
-                  <div className="text-center mb-3">
-                    <span className="auth-emblem mb-3">
-                      <i className="bi bi-person-plus-fill" />
-                    </span>
-                    <div className="d-flex align-items-center justify-content-center gap-2 mb-1">
-                      <h1 className="h5 fw-bold mb-0">{zh ? '注册 1x2y 统一账号' : 'Create 1x2y Account'}</h1>
-                      {modeBadge(config.registration_mode)}
                     </div>
-                    <p className="text-body-secondary small mb-0">
-                      {zh ? '一次注册，通行 pulse、sub 及全部 1x2y 服务' : 'Single account across all 1x2y.uk services'}
-                    </p>
+                  </form>
+                </div>
+              </div>
+            ) : route.view === 'register' ? (
+              <div className="auth-card">
+                <div className="p-4 p-sm-5">
+                  <div className="text-center">
+                    <div className="auth-logo">
+                      <img
+                        src="./static/kitty-icon.png"
+                        alt=""
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    </div>
+                    <div className="auth-title">{zh ? '注册账号' : 'Create Account'}</div>
+                    <div className="auth-sub">{config.site_subtitle}</div>
                   </div>
+                  {notice && <div className="alert alert-success py-2 small">{notice}</div>}
+                  {err && <div className="alert alert-danger py-2 small">{err}</div>}
                   {config.registration_mode === 'closed' ? (
-                    <div className="alert alert-danger small mb-3">
-                      <i className="bi bi-lock-fill me-2" />
+                    <div className="alert alert-danger py-2 small mb-3">
                       {zh
                         ? '当前管理员已关闭新用户注册，请联系管理员开启或提供账号。'
                         : 'Registration is currently closed by administrator.'}
                     </div>
                   ) : (
-                    <>
-                      <div className="mb-3">
-                        <label className="form-label small fw-medium">{zh ? '用户名（3-24 位字母数字下划线）' : 'Username (3-24 chars)'}</label>
-                        <div className="input-group">
+                    <form onSubmit={handleRegister}>
+                      <div className="input-group mb-3">
+                        <span className="input-group-text">
+                          <i className="bi bi-person" />
+                        </span>
+                        <input
+                          value={regUser}
+                          onChange={(e) => setRegUser(e.target.value)}
+                          placeholder={zh ? '用户名（3-24 位字母/数字/_/-）' : 'Username (3-24 chars)'}
+                          className="form-control font-mono-num"
+                          required
+                        />
+                      </div>
+                      <div className="input-group mb-3">
+                        <span className="input-group-text">
+                          <i className="bi bi-envelope" />
+                        </span>
+                        <input
+                          type="email"
+                          value={regEmail}
+                          onChange={(e) => setRegEmail(e.target.value)}
+                          placeholder={zh ? '电子邮箱' : 'Email address'}
+                          className="form-control"
+                          required
+                        />
+                      </div>
+                      {config.email_enabled && config.require_email_verify && (
+                        <div className="input-group mb-3">
                           <span className="input-group-text">
-                            <i className="bi bi-person" />
+                            <i className="bi bi-shield-check" />
                           </span>
                           <input
-                            value={regUser}
-                            onChange={(e) => setRegUser(e.target.value)}
+                            value={regCode}
+                            onChange={(e) => setRegCode(e.target.value)}
+                            placeholder={zh ? '6 位邮箱验证码' : '6-digit email code'}
+                            maxLength={6}
+                            className="form-control font-mono-num"
+                            required
+                          />
+                          <button
+                            type="button"
+                            disabled={sendingCode || regCooldown > 0 || !regEmail.trim()}
+                            onClick={() => sendVerifyCode(regEmail, 'register')}
+                            className="btn auth-code-btn"
+                          >
+                            {regCooldown > 0 ? `${regCooldown}s` : zh ? '发送验证码' : 'Send Code'}
+                          </button>
+                        </div>
+                      )}
+                      <div className="input-group mb-3">
+                        <span className="input-group-text">
+                          <i className="bi bi-card-text" />
+                        </span>
+                        <input
+                          value={regDisplay}
+                          onChange={(e) => setRegDisplay(e.target.value)}
+                          placeholder={zh ? '显示昵称（可选）' : 'Display name (optional)'}
+                          className="form-control"
+                        />
+                      </div>
+                      <div className="input-group mb-3">
+                        <span className="input-group-text">
+                          <i className="bi bi-lock" />
+                        </span>
+                        <input
+                          type="password"
+                          value={regPass}
+                          onChange={(e) => setRegPass(e.target.value)}
+                          placeholder={zh ? '密码（至少 6 位）' : 'Password (min 6 chars)'}
+                          className="form-control"
+                          required
+                        />
+                      </div>
+                      {config.registration_mode === 'invite' && (
+                        <div className="input-group mb-3">
+                          <span className="input-group-text">
+                            <i className="bi bi-key" />
+                          </span>
+                          <input
+                            value={regInvite}
+                            onChange={(e) => setRegInvite(e.target.value)}
+                            placeholder={zh ? '注册邀请码（必填）' : 'Invite code (required)'}
                             className="form-control font-mono-num"
                             required
                           />
                         </div>
-                      </div>
-                      <div className="mb-3">
-                        <label className="form-label small fw-medium">{zh ? '电子邮箱' : 'Email Address'}</label>
-                        <div className="input-group">
-                          <span className="input-group-text">
-                            <i className="bi bi-envelope" />
-                          </span>
-                          <input
-                            type="email"
-                            value={regEmail}
-                            onChange={(e) => setRegEmail(e.target.value)}
-                            className="form-control"
-                            required
-                          />
-                        </div>
-                      </div>
-                      {config.email_enabled && config.require_email_verify && (
-                        <div className="mb-3">
-                          <label className="form-label small fw-medium">{zh ? '6 位邮箱验证码' : '6-Digit Email Code'}</label>
-                          <div className="input-group">
-                            <span className="input-group-text">
-                              <i className="bi bi-shield-check" />
-                            </span>
-                            <input
-                              value={regCode}
-                              onChange={(e) => setRegCode(e.target.value)}
-                              placeholder="000000"
-                              maxLength={6}
-                              className="form-control font-mono-num"
-                              required
-                            />
-                            <button
-                              type="button"
-                              disabled={sendingCode || regCooldown > 0 || !regEmail.trim()}
-                              onClick={() => sendVerifyCode(regEmail, 'register')}
-                              className="btn btn-outline-primary"
-                            >
-                              {regCooldown > 0 ? `${regCooldown}s` : zh ? '发送验证码' : 'Send Code'}
-                            </button>
-                          </div>
-                        </div>
                       )}
-                      <div className="mb-3">
-                        <label className="form-label small fw-medium">{zh ? '显示昵称（可选）' : 'Display Name (optional)'}</label>
-                        <div className="input-group">
-                          <span className="input-group-text">
-                            <i className="bi bi-card-text" />
-                          </span>
-                          <input
-                            value={regDisplay}
-                            onChange={(e) => setRegDisplay(e.target.value)}
-                            className="form-control"
-                          />
-                        </div>
-                      </div>
-                      <div className="mb-3">
-                        <label className="form-label small fw-medium">{zh ? '设置密码（至少 6 位）' : 'Password (min 6 chars)'}</label>
-                        <div className="input-group">
-                          <span className="input-group-text">
-                            <i className="bi bi-lock" />
-                          </span>
-                          <input
-                            type="password"
-                            value={regPass}
-                            onChange={(e) => setRegPass(e.target.value)}
-                            className="form-control"
-                            required
-                          />
-                        </div>
-                      </div>
-                      {config.registration_mode === 'invite' && (
-                        <div className="mb-3">
-                          <label className="form-label small fw-medium">{zh ? '邀请码（必填）' : 'Invite Code (required)'}</label>
-                          <div className="input-group">
-                            <span className="input-group-text">
-                              <i className="bi bi-ticket-perforated" />
-                            </span>
-                            <input
-                              value={regInvite}
-                              onChange={(e) => setRegInvite(e.target.value)}
-                              className="form-control font-mono-num"
-                              required
-                            />
-                          </div>
-                        </div>
-                      )}
-                      {err && <div className="alert alert-danger py-2 small">{err}</div>}
-                      <button type="submit" className="btn btn-primary w-100 py-2 fw-semibold">
-                        <i className="bi bi-check2-circle me-1" />
-                        {zh ? '完成注册并登录' : 'Register & Sign In'}
+                      <button type="submit" className="btn auth-btn w-100">
+                        {zh ? '注册' : 'Register'}
                       </button>
-                    </>
+                    </form>
                   )}
-                  <div className="text-center mt-3 pt-2 border-top small text-body-secondary">
-                    {zh ? '已有账号？' : 'Already have an account?'}{' '}
+                  <div className="text-center mt-3">
                     <button
                       type="button"
                       onClick={() => navigate(returnTo ? `#/login?return_to=${encodeURIComponent(returnTo)}` : '#/login')}
-                      className="btn btn-link btn-sm text-decoration-none p-0 align-baseline"
+                      className="btn btn-link auth-link p-0"
                     >
-                      {zh ? '立即登录' : 'Sign In'}
+                      {zh ? '返回登录' : 'Back to Login'}
                     </button>
                   </div>
-                </form>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="auth-shell">
+            ) : (
               <div className="auth-card">
-                <form onSubmit={handleLogin} className="auth-card-body">
-                  <div className="text-center mb-4">
-                    <span className="auth-emblem mb-3">
-                      <i className="bi bi-shield-lock-fill" />
-                    </span>
-                    <h1 className="h5 fw-bold mb-1">{zh ? '登录 1x2y 统一账号' : 'Sign in to 1x2y ID'}</h1>
-                    <p className="text-body-secondary small mb-0">
-                      {zh ? '一次登录，畅通 sub、pulse 及全部子域站点' : 'Single sign-on across all 1x2y.uk services'}
-                    </p>
+                <div className="p-4 p-sm-5">
+                  <div className="text-center">
+                    <div className="auth-logo">
+                      <img
+                        src="./static/kitty-icon.png"
+                        alt=""
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    </div>
+                    <div className="auth-title">{config.site_title}</div>
+                    <div className="auth-sub">{config.site_subtitle}</div>
                   </div>
-                  <div className="mb-3">
-                    <label className="form-label small fw-medium">{zh ? '用户名或邮箱' : 'Username or Email'}</label>
-                    <div className="input-group">
+                  <form onSubmit={handleLogin}>
+                    {notice && <div className="alert alert-success py-2 small">{notice}</div>}
+                    {err && <div className="alert alert-danger py-2 small">{err}</div>}
+                    <div className="input-group mb-3">
                       <span className="input-group-text">
                         <i className="bi bi-person" />
                       </span>
                       <input
                         value={loginId}
                         onChange={(e) => setLoginId(e.target.value)}
+                        placeholder={zh ? '用户名或邮箱' : 'Username or Email'}
                         className="form-control"
+                        autoComplete="username"
                         autoFocus
                         required
                       />
                     </div>
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label small fw-medium">{zh ? '密码' : 'Password'}</label>
-                    <div className="input-group">
+                    <div className="input-group mb-3">
                       <span className="input-group-text">
                         <i className="bi bi-lock" />
                       </span>
@@ -1067,45 +996,166 @@ export function App() {
                         type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
+                        placeholder={zh ? '请输入密码' : 'Enter password'}
                         className="form-control"
+                        autoComplete="current-password"
                         required
                       />
                     </div>
-                  </div>
-                  {err && <div className="alert alert-danger py-2 small">{err}</div>}
-                  <button type="submit" className="btn btn-primary w-100 py-2 fw-semibold">
-                    <i className="bi bi-box-arrow-in-right me-1" />
-                    {zh ? '登录' : 'Sign In'}
-                  </button>
-                  <div className="d-flex align-items-center justify-content-between mt-3 pt-2 border-top small text-body-secondary">
-                    <button
-                      type="button"
-                      onClick={() => navigate('#/reset')}
-                      className="btn btn-link btn-sm text-decoration-none p-0 text-body-secondary"
-                    >
-                      <i className="bi bi-question-circle me-1" />
-                      {zh ? '忘记密码？' : 'Forgot password?'}
+                    <button type="submit" className="btn auth-btn w-100">
+                      {zh ? '登录' : 'Log In'}
                     </button>
-                    {config.registration_mode !== 'closed' && (
-                      <span>
-                        {zh ? '没有账号？' : 'No account?'}{' '}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            navigate(returnTo ? `#/register?return_to=${encodeURIComponent(returnTo)}` : '#/register')
-                          }
-                          className="btn btn-link btn-sm text-decoration-none p-0 align-baseline"
-                        >
-                          {zh ? '注册新账号' : 'Register'}
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                </form>
+                    <div className="text-center mt-3">
+                      {config.registration_mode !== 'closed' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate(returnTo ? `#/register?return_to=${encodeURIComponent(returnTo)}` : '#/register')
+                            }
+                            className="btn btn-link auth-link p-0 align-baseline"
+                          >
+                            {zh ? '注册账号' : 'Create Account'}
+                          </button>
+                          <span className="mx-2 opacity-50">·</span>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => navigate('#/reset')}
+                        className="btn btn-link auth-link p-0 align-baseline"
+                      >
+                        {zh ? '忘记密码' : 'Forgot Password'}
+                      </button>
+                    </div>
+                    <div className="text-center mt-2">
+                      <a className="auth-link fs-4" href="https://t.me/KIRBYOFPOPSTAR" target="_blank" rel="noreferrer" title="Telegram">
+                        <i className="bi bi-telegram" />
+                      </a>
+                      <span className="mx-3" />
+                      <a className="auth-link fs-4" href="https://x.com/capybalago" target="_blank" rel="noreferrer" title="X">
+                        <i className="bi bi-twitter-x" />
+                      </a>
+                      <span className="mx-3" />
+                      <a
+                        className="auth-link fs-4"
+                        href="https://github.com/lotus8777/multi-sub-group-manager"
+                        target="_blank"
+                        rel="noreferrer"
+                        title="GitHub"
+                      >
+                        <i className="bi bi-github" />
+                      </a>
+                    </div>
+                  </form>
+                </div>
               </div>
+            )}
+          </main>
+        </>
+      ) : (
+        <>
+          {/* Frosted Glass Console Header */}
+          <header className="panel-header">
+            <a
+              href="#/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('#/');
+              }}
+              className="logo-pill"
+            >
+              <span className="logo-icon-box">
+                <i className="bi bi-shield-lock-fill" />
+              </span>
+              <span>{config.site_title}</span>
+              <span className="badge-soft badge-soft-muted d-none d-lg-inline-flex">{config.site_subtitle}</span>
+            </a>
+
+            {user ? (
+              <nav className="panel-links panel-links-header justify-self-center">
+                <button
+                  type="button"
+                  onClick={() => navigate('#/')}
+                  className={`panel-link ${route.view === 'hub' ? 'active' : ''}`}
+                >
+                  <i className="bi bi-person-badge" />
+                  <span>{zh ? '用户中心' : 'Hub'}</span>
+                </button>
+                {user?.role === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('#/admin')}
+                    className={`panel-link ${route.view === 'admin' ? 'active' : ''}`}
+                  >
+                    <i className="bi bi-sliders" />
+                    <span>{zh ? '管理后台' : 'Admin'}</span>
+                  </button>
+                )}
+              </nav>
+            ) : (
+              <div />
+            )}
+
+            <div className="header-actions">
+              {user && (
+                <span className="user-chip d-none d-md-inline-flex font-mono-num">
+                  <i className="bi bi-person-circle text-primary" />
+                  <span>@{user.username}</span>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setLang(zh ? 'en' : 'zh')}
+                className="circle-btn"
+                title={zh ? 'Switch Language' : '切换语言'}
+              >
+                <span>{zh ? 'EN' : '中'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDark(!dark)}
+                className="circle-btn"
+                title={dark ? (zh ? '切换浅色模式' : 'Light Mode') : zh ? '切换深色模式' : 'Dark Mode'}
+              >
+                <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill text-primary'}`} />
+              </button>
+              {user && (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="circle-btn circle-btn-danger"
+                  title={zh ? '退出登录' : 'Sign Out'}
+                >
+                  <i className="bi bi-box-arrow-right" />
+                </button>
+              )}
             </div>
-          )
-        ) : route.view === 'admin' && user.role === 'admin' ? (
+          </header>
+
+          {/* Main Content */}
+          <main className="container py-4 flex-grow-1" style={{ maxWidth: '1240px' }}>
+            {notice && (
+              <div className="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
+                <i className="bi bi-check-circle-fill" />
+                <span>{notice}</span>
+                <button type="button" className="btn-close" aria-label="Close" onClick={() => setNotice('')} />
+              </div>
+            )}
+            {err && (
+              <div className="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
+                <i className="bi bi-exclamation-triangle-fill" />
+                <span>{err}</span>
+                <button type="button" className="btn-close" aria-label="Close" onClick={() => setErr('')} />
+              </div>
+            )}
+
+            {loading ? (
+              <div className="text-center py-5 text-body-secondary">
+                <div className="spinner-border spinner-border-sm me-2" role="status" />
+                <span>{zh ? '加载中...' : 'Loading...'}</span>
+              </div>
+            ) : route.view === 'admin' && user?.role === 'admin' ? (
           <div className="vstack gap-3">
             {/* Clickable KPI Strip */}
             <div className="kpi-grid">
@@ -1637,7 +1687,7 @@ export function App() {
               </div>
             )}
           </div>
-        ) : (
+        ) : !user ? null : (
           /* User Hub — KPI Strip + Tables Only */
           <div className="vstack gap-4">
             <div className="kpi-grid">
@@ -1840,8 +1890,10 @@ export function App() {
               </div>
             </div>
           </div>
-        )}
-      </main>
+            )}
+          </main>
+        </>
+      )}
 
       {/* Hub: Edit Profile Modal */}
       <BsModal
