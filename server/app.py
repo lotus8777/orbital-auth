@@ -1,0 +1,563 @@
+"""Pure Python 3 stdlib HTTP server for Orbital Auth SSO."""
+
+from __future__ import annotations
+
+import json
+import mimetypes
+import signal
+import threading
+from http import HTTPStatus
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from server.config import Settings, load_settings
+from server.db import AuthDB, SESSION_TTL_SEC
+
+
+def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]:
+    mimetypes.init()
+    mimetypes.add_type("application/javascript", ".js")
+    mimetypes.add_type("text/css", ".css")
+    mimetypes.add_type("image/svg+xml", ".svg")
+
+    class AuthHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+        def _client_ip(self) -> str:
+            xff = self.headers.get("X-Forwarded-For", "").strip()
+            if xff:
+                return xff.split(",")[0].strip()
+            return self.headers.get("X-Real-IP", "") or (self.client_address[0] if self.client_address else "")
+
+        def _read_cookie_token(self) -> str | None:
+            raw = self.headers.get("Cookie", "")
+            if not raw:
+                return None
+            c = SimpleCookie()
+            try:
+                c.load(raw)
+            except Exception:
+                return None
+            morsel = c.get(settings.cookie_name)
+            return morsel.value if morsel else None
+
+        def _bearer_token(self) -> str | None:
+            auth = self.headers.get("Authorization", "")
+            if auth.lower().startswith("bearer "):
+                return auth[7:].strip()
+            return None
+
+        def _current_user(self) -> dict[str, Any] | None:
+            tok = self._read_cookie_token() or self._bearer_token()
+            return db.verify_session(tok)
+
+        def _cookie_header(self, value: str, max_age: int) -> str:
+            parts = [
+                f"{settings.cookie_name}={value}",
+                "Path=/",
+                "HttpOnly",
+                "SameSite=Lax",
+                f"Max-Age={max_age}",
+            ]
+            if settings.cookie_domain:
+                parts.append(f"Domain={settings.cookie_domain}")
+                parts.append("Secure")
+            return "; ".join(parts)
+
+        def _send_bytes(
+            self,
+            status: int,
+            body: bytes,
+            content_type: str,
+            extra_headers: list[tuple[str, str]] | None = None,
+        ) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            if extra_headers:
+                for k, v in extra_headers:
+                    self.send_header(k, v)
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+
+        def _send_json(
+            self,
+            status: int,
+            data: Any,
+            extra_headers: list[tuple[str, str]] | None = None,
+        ) -> None:
+            raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self._send_bytes(status, raw, "application/json; charset=utf-8", extra_headers)
+
+        def _read_body(self, max_bytes: int = 131072) -> bytes:
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                raise ValueError("Invalid Content-Length")
+            if length <= 0 or length > max_bytes:
+                raise ValueError("Invalid request body length")
+            return self.rfile.read(length)
+
+        def _read_json(self) -> dict[str, Any]:
+            raw = self._read_body()
+            obj = json.loads(raw.decode("utf-8"))
+            if not isinstance(obj, dict):
+                raise ValueError("JSON body must be an object")
+            return obj
+
+        def _require_user(self) -> dict[str, Any] | None:
+            user = self._current_user()
+            if not user:
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Not authenticated"})
+                return None
+            return user
+
+        def _require_admin(self) -> dict[str, Any] | None:
+            user = self._require_user()
+            if not user:
+                return None
+            if user["role"] != "admin":
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "Admin role required"})
+                return None
+            return user
+
+        def do_OPTIONS(self) -> None:
+            self._send_bytes(
+                HTTPStatus.NO_CONTENT,
+                b"",
+                "text/plain",
+                [
+                    ("Access-Control-Allow-Origin", "*"),
+                    ("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS"),
+                    ("Access-Control-Allow-Headers", "Authorization, Content-Type"),
+                ],
+            )
+
+        def do_HEAD(self) -> None:
+            self.do_GET()
+
+        def do_GET(self) -> None:
+            parsed = urlparse(self.path)
+            path = parsed.path
+            qs = parse_qs(parsed.query)
+
+            if path == "/api/config":
+                self._send_json(HTTPStatus.OK, db.get_config())
+                return
+
+            if path == "/api/me":
+                user = self._current_user()
+                self._send_json(HTTPStatus.OK, {"authenticated": bool(user), "user": user})
+                return
+
+            if path == "/api/internal/verify":
+                user = self._current_user()
+                if not user:
+                    self._send_json(HTTPStatus.UNAUTHORIZED, {"authenticated": False, "user": None})
+                    return
+                self._send_json(HTTPStatus.OK, {"authenticated": True, "user": user})
+                return
+
+            if path == "/.well-known/openid-configuration":
+                iss = settings.issuer
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "issuer": iss,
+                        "authorization_endpoint": f"{iss}/#/authorize",
+                        "token_endpoint": f"{iss}/oauth/token",
+                        "userinfo_endpoint": f"{iss}/oauth/userinfo",
+                        "response_types_supported": ["code"],
+                        "subject_types_supported": ["public"],
+                        "id_token_signing_alg_values_supported": ["HS256"],
+                        "scopes_supported": ["openid", "profile", "email"],
+                    },
+                )
+                return
+
+            if path == "/api/oauth/client":
+                cid = (qs.get("client_id") or [""])[0].strip()
+                client = db.get_oauth_client(cid)
+                if not client:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Unknown OAuth client"})
+                    return
+                self._send_json(HTTPStatus.OK, client)
+                return
+
+            if path == "/oauth/userinfo":
+                user = db.verify_oauth_token(self._bearer_token()) or self._current_user()
+                if not user:
+                    self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid token"})
+                    return
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "sub": str(user["id"]),
+                        "preferred_username": user["username"],
+                        "name": user["display_name"],
+                        "email": user["email"],
+                        "role": user["role"],
+                    },
+                )
+                return
+
+            if path == "/api/admin/overview":
+                if not self._require_admin():
+                    return
+                self._send_json(HTTPStatus.OK, db.get_admin_overview())
+                return
+
+            self._serve_static(path)
+
+        def do_POST(self) -> None:
+            parsed = urlparse(self.path)
+            path = parsed.path
+            ip = self._client_ip()
+
+            if path == "/api/register":
+                try:
+                    body = self._read_json()
+                    user = db.register_user(
+                        username=str(body.get("username") or ""),
+                        email=str(body.get("email") or ""),
+                        password=str(body.get("password") or ""),
+                        display_name=str(body.get("display_name") or ""),
+                        invite_code=str(body.get("invite_code") or ""),
+                        ip=ip,
+                    )
+                    auth_res = db.authenticate(
+                        user["username"],
+                        str(body.get("password") or ""),
+                        user_agent=self.headers.get("User-Agent", ""),
+                        ip=ip,
+                    )
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
+                    return
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+
+                headers: list[tuple[str, str]] = []
+                if auth_res:
+                    raw_tok, user_dto = auth_res
+                    headers.append(("Set-Cookie", self._cookie_header(raw_tok, int(SESSION_TTL_SEC))))
+                    ret = str(body.get("return_to") or "").strip()
+                    redirect_url = ret if db.is_allowed_redirect(ret) else ""
+                    self._send_json(HTTPStatus.OK, {"user": user_dto, "redirect_url": redirect_url}, headers)
+                    return
+                self._send_json(HTTPStatus.OK, {"user": user})
+                return
+
+            if path == "/api/login":
+                try:
+                    body = self._read_json()
+                    res = db.authenticate(
+                        login=str(body.get("login") or ""),
+                        password=str(body.get("password") or ""),
+                        user_agent=self.headers.get("User-Agent", ""),
+                        ip=ip,
+                    )
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
+                    return
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                if not res:
+                    self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid username/email or password"})
+                    return
+                raw_tok, user = res
+                ret = str(body.get("return_to") or "").strip()
+                redirect_url = ret if db.is_allowed_redirect(ret) else ""
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"user": user, "redirect_url": redirect_url},
+                    [("Set-Cookie", self._cookie_header(raw_tok, int(SESSION_TTL_SEC)))],
+                )
+                return
+
+            if path == "/api/logout":
+                db.revoke_session(self._read_cookie_token(), ip=ip)
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"ok": True},
+                    [("Set-Cookie", self._cookie_header("", 0))],
+                )
+                return
+
+            if path == "/api/oauth/approve":
+                user = self._require_user()
+                if not user:
+                    return
+                try:
+                    body = self._read_json()
+                    code = db.create_oauth_code(
+                        client_id=str(body.get("client_id") or ""),
+                        user_id=user["id"],
+                        redirect_uri=str(body.get("redirect_uri") or ""),
+                        scope=str(body.get("scope") or "openid profile email"),
+                    )
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                self._send_json(HTTPStatus.OK, {"code": code})
+                return
+
+            if path == "/oauth/token":
+                try:
+                    ctype = self.headers.get("Content-Type", "")
+                    if "application/json" in ctype:
+                        body = self._read_json()
+                    else:
+                        raw = self._read_body().decode("utf-8")
+                        qs = parse_qs(raw)
+                        body = {k: v[0] for k, v in qs.items() if v}
+                    tok_res = db.exchange_oauth_code(
+                        code=str(body.get("code") or ""),
+                        client_id=str(body.get("client_id") or ""),
+                        client_secret=str(body.get("client_secret") or ""),
+                        redirect_uri=str(body.get("redirect_uri") or ""),
+                        issuer=settings.issuer,
+                        jwt_secret=settings.jwt_secret,
+                    )
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.UNAUTHORIZED, {"error": str(exc)})
+                    return
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                self._send_json(HTTPStatus.OK, tok_res)
+                return
+
+            if path == "/api/admin/invites":
+                admin = self._require_admin()
+                if not admin:
+                    return
+                try:
+                    body = self._read_json()
+                    inv = db.create_invite(
+                        actor=admin["username"],
+                        max_uses=int(body.get("max_uses", 1)),
+                        expires_hours=int(body.get("expires_hours", 168)),
+                        note=str(body.get("note") or ""),
+                        ip=ip,
+                    )
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                self._send_json(HTTPStatus.OK, inv)
+                return
+
+            if path == "/api/admin/clients":
+                admin = self._require_admin()
+                if not admin:
+                    return
+                try:
+                    body = self._read_json()
+                    c = db.create_oauth_client(
+                        actor=admin["username"],
+                        name=str(body.get("name") or ""),
+                        redirect_uris=str(body.get("redirect_uris") or ""),
+                        ip=ip,
+                    )
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                self._send_json(HTTPStatus.OK, c)
+                return
+
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
+        def do_PUT(self) -> None:
+            parsed = urlparse(self.path)
+            path = parsed.path
+            ip = self._client_ip()
+
+            if path == "/api/me/profile":
+                user = self._require_user()
+                if not user:
+                    return
+                try:
+                    body = self._read_json()
+                    upd = db.update_profile(
+                        user_id=user["id"],
+                        display_name=str(body.get("display_name") or ""),
+                        email=str(body.get("email") or ""),
+                    )
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                self._send_json(HTTPStatus.OK, {"user": upd})
+                return
+
+            if path == "/api/me/password":
+                user = self._require_user()
+                if not user:
+                    return
+                try:
+                    body = self._read_json()
+                    db.change_password(
+                        user_id=user["id"],
+                        old_pw=str(body.get("old_password") or ""),
+                        new_pw=str(body.get("new_password") or ""),
+                    )
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
+                    return
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                self._send_json(HTTPStatus.OK, {"ok": True})
+                return
+
+            if path == "/api/admin/settings":
+                admin = self._require_admin()
+                if not admin:
+                    return
+                try:
+                    body = self._read_json()
+                    cfg = db.update_settings(admin["username"], body, ip=ip)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                self._send_json(HTTPStatus.OK, cfg)
+                return
+
+            if path == "/api/admin/user":
+                admin = self._require_admin()
+                if not admin:
+                    return
+                try:
+                    body = self._read_json()
+                    upd = db.update_user_admin(
+                        actor=admin["username"],
+                        user_id=int(body.get("id")),
+                        role=str(body.get("role") or "user"),
+                        status=str(body.get("status") or "active"),
+                        ip=ip,
+                    )
+                except (ValueError, TypeError) as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                if not upd:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "User not found"})
+                    return
+                self._send_json(HTTPStatus.OK, upd)
+                return
+
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
+        def do_DELETE(self) -> None:
+            parsed = urlparse(self.path)
+            qs = parse_qs(parsed.query)
+            ip = self._client_ip()
+
+            if parsed.path == "/api/admin/invites":
+                admin = self._require_admin()
+                if not admin:
+                    return
+                code = (qs.get("code") or [""])[0]
+                ok = db.delete_invite(admin["username"], code, ip=ip)
+                self._send_json(HTTPStatus.OK if ok else HTTPStatus.NOT_FOUND, {"ok": ok})
+                return
+
+            if parsed.path == "/api/admin/user":
+                admin = self._require_admin()
+                if not admin:
+                    return
+                try:
+                    uid = int((qs.get("id") or ["0"])[0])
+                except ValueError:
+                    uid = 0
+                ok = db.delete_user_admin(admin["username"], uid, ip=ip)
+                self._send_json(HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST, {"ok": ok})
+                return
+
+            if parsed.path == "/api/admin/clients":
+                admin = self._require_admin()
+                if not admin:
+                    return
+                cid = (qs.get("client_id") or [""])[0]
+                ok = db.delete_oauth_client(admin["username"], cid, ip=ip)
+                self._send_json(HTTPStatus.OK if ok else HTTPStatus.NOT_FOUND, {"ok": ok})
+                return
+
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
+        def _serve_file(self, file_path: Path, content_type: str | None = None) -> None:
+            data = file_path.read_bytes()
+            ctype = content_type or (mimetypes.guess_type(str(file_path))[0] or "application/octet-stream")
+            cc = "public, max-age=31536000, immutable" if "/assets/" in file_path.as_posix() else "no-cache"
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", cc)
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(data)
+
+        def _serve_static(self, req_path: str) -> None:
+            static_root = settings.static_dir
+            if not static_root.is_dir():
+                self._send_bytes(HTTPStatus.OK, b"<h1>Orbital Auth Running</h1>", "text/html; charset=utf-8")
+                return
+            rel = req_path.lstrip("/") or "index.html"
+            candidate = (static_root / rel).resolve()
+            if static_root not in candidate.parents and candidate != static_root:
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden"})
+                return
+            if candidate.is_file():
+                self._serve_file(candidate)
+                return
+            idx = static_root / "index.html"
+            if idx.is_file() and not rel.startswith(("api/", "oauth/")):
+                self._serve_file(idx, "text/html; charset=utf-8")
+                return
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
+    return AuthHandler
+
+
+class AuthHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def main() -> None:
+    settings = load_settings()
+    db = AuthDB(
+        data_dir=settings.data_dir,
+        site_title=settings.site_title,
+        site_subtitle=settings.site_subtitle,
+        admin_username=settings.admin_username,
+        admin_email=settings.admin_email,
+        admin_password=settings.admin_password,
+    )
+    server = AuthHTTPServer((settings.host, settings.port), make_handler(settings, db))
+    print(f"[orbital-auth] listening on http://{settings.host}:{settings.port} (issuer={settings.issuer})", flush=True)
+    if settings.generated_pw_notice:
+        print(f"[orbital-auth] generated initial admin password: {settings.admin_password}", flush=True)
+
+    def _shutdown(signum: int, _frame: Any) -> None:
+        print(f"[orbital-auth] shutting down ({signum})...", flush=True)
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, _shutdown)
+    signal.signal(signal.SIGINT, _shutdown)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

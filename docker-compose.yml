@@ -1,0 +1,19 @@
+services:
+  orbital-auth:
+    build: .
+    container_name: orbital-auth
+    restart: unless-stopped
+    ports:
+      - "3090:3090"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3090"
+      DATA_DIR: "/app/data"
+      COOKIE_DOMAIN: "${COOKIE_DOMAIN:-}"
+      ISSUER: "${ISSUER:-http://localhost:3090}"
+      JWT_SECRET: "${JWT_SECRET:-change-this-jwt-secret}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@example.com}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-change-this-password}"
+    volumes:
+      - ./data:/app/data
