@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import mimetypes
+import secrets
 import signal
 import threading
+import time
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,6 +20,84 @@ from urllib.parse import parse_qs, urlparse
 from server.config import Settings, load_settings
 from server.db import AuthDB, SESSION_TTL_SEC
 from server.mailer import build_code_email, build_test_email, send_resend_email
+
+CAPTCHA_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+CAPTCHA_TTL_SEC = 300
+
+
+def make_captcha(secret: str) -> tuple[str, str]:
+    """Generate a 4-char captcha code and signed stateless cookie token."""
+    code = "".join(secrets.choice(CAPTCHA_ALPHABET) for _ in range(4))
+    exp = str(int(time.time()) + CAPTCHA_TTL_SEC)
+    sig = hmac.new(
+        secret.encode("utf-8"),
+        f"{code.lower()}|{exp}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return code, f"{exp}.{sig}"
+
+
+def verify_captcha(
+    secret: str,
+    used_store: dict[str, int],
+    lock: threading.Lock,
+    cookie_val: str,
+    answer: str,
+) -> bool:
+    """Verify captcha answer (case-insensitive) once before expiring/replay."""
+    try:
+        exp_s, sig = str(cookie_val or "").split(".", 1)
+        exp = int(exp_s)
+        if exp < time.time():
+            return False
+        expected = hmac.new(
+            secret.encode("utf-8"),
+            f"{str(answer or '').strip().lower()}|{exp_s}".encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(expected, sig):
+            return False
+        with lock:
+            if sig in used_store:
+                return False
+            now = int(time.time())
+            for k in [k for k, v in used_store.items() if v < now]:
+                del used_store[k]
+            used_store[sig] = exp
+            while len(used_store) > 8192:
+                used_store.pop(next(iter(used_store)), None)
+        return True
+    except Exception:
+        return False
+
+
+def render_captcha_svg(code: str) -> bytes:
+    """Render a 120x44 SVG captcha with interference lines, dots, and rotated glyphs."""
+    colors = ("#D81B60", "#2563eb", "#dc2626", "#059669", "#7c3aed", "#334155")
+    parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="44" viewBox="0 0 120 44">',
+        '<rect width="120" height="44" fill="#f4f6fa"/>',
+    ]
+    for _ in range(4):
+        x1, y1 = secrets.randbelow(120), secrets.randbelow(44)
+        x2, y2 = secrets.randbelow(120), secrets.randbelow(44)
+        parts.append(
+            f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{secrets.choice(colors)}" stroke-width="1" opacity="0.45"/>'
+        )
+    for i, ch in enumerate(code):
+        x = 14 + i * 26
+        y = 30 + secrets.randbelow(7) - 3
+        rot = secrets.randbelow(41) - 20
+        parts.append(
+            f'<text x="{x}" y="{y}" font-family="monospace" font-size="24" font-weight="bold" '
+            f'fill="{secrets.choice(colors)}" transform="rotate({rot} {x} {y})">{ch}</text>'
+        )
+    for _ in range(24):
+        parts.append(
+            f'<circle cx="{secrets.randbelow(120)}" cy="{secrets.randbelow(44)}" r="1" fill="{secrets.choice(colors)}" opacity="0.5"/>'
+        )
+    parts.append("</svg>")
+    return "".join(parts).encode("utf-8")
 
 
 def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]:
@@ -30,6 +112,9 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
     mimetypes.add_type("image/png", ".png")
     mimetypes.add_type("image/jpeg", ".jpg")
 
+    captcha_lock = threading.Lock()
+    used_captchas: dict[str, int] = {}
+
     class AuthHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -42,17 +127,20 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                 return xff.split(",")[0].strip()
             return self.headers.get("X-Real-IP", "") or (self.client_address[0] if self.client_address else "")
 
-        def _read_cookie_token(self) -> str | None:
+        def _read_cookie(self, name: str) -> str:
             raw = self.headers.get("Cookie", "")
             if not raw:
-                return None
+                return ""
             c = SimpleCookie()
             try:
                 c.load(raw)
             except Exception:
-                return None
-            morsel = c.get(settings.cookie_name)
-            return morsel.value if morsel else None
+                return ""
+            morsel = c.get(name)
+            return morsel.value if morsel else ""
+
+        def _read_cookie_token(self) -> str | None:
+            return self._read_cookie(settings.cookie_name) or None
 
         def _bearer_token(self) -> str | None:
             auth = self.headers.get("Authorization", "")
@@ -74,6 +162,18 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
             ]
             if settings.cookie_domain:
                 parts.append(f"Domain={settings.cookie_domain}")
+                parts.append("Secure")
+            return "; ".join(parts)
+
+        def _captcha_cookie_header(self, value: str, max_age: int) -> str:
+            parts = [
+                f"orbital_cap={value}",
+                "Path=/",
+                "HttpOnly",
+                "SameSite=Lax",
+                f"Max-Age={max_age}",
+            ]
+            if settings.issuer.startswith("https://"):
                 parts.append("Secure")
             return "; ".join(parts)
 
@@ -160,6 +260,17 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                 self._send_json(
                     HTTPStatus.OK,
                     db.get_config(email_enabled=bool(settings.resend_api_key)),
+                )
+                return
+
+            if path == "/api/captcha":
+                code, cap_val = make_captcha(settings.jwt_secret)
+                svg_bytes = render_captcha_svg(code)
+                self._send_bytes(
+                    HTTPStatus.OK,
+                    svg_bytes,
+                    "image/svg+xml; charset=utf-8",
+                    [("Set-Cookie", self._captcha_cookie_header(cap_val, CAPTCHA_TTL_SEC))],
                 )
                 return
 
@@ -310,6 +421,19 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
             if path == "/api/login":
                 try:
                     body = self._read_json()
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                if not verify_captcha(
+                    settings.jwt_secret,
+                    used_captchas,
+                    captcha_lock,
+                    self._read_cookie("orbital_cap"),
+                    str(body.get("captcha") or ""),
+                ):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "验证码不正确或已过期"})
+                    return
+                try:
                     res = db.authenticate(
                         login=str(body.get("login") or ""),
                         password=str(body.get("password") or ""),
@@ -331,7 +455,10 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                 self._send_json(
                     HTTPStatus.OK,
                     {"user": user, "redirect_url": redirect_url},
-                    [("Set-Cookie", self._cookie_header(raw_tok, int(SESSION_TTL_SEC)))],
+                    [
+                        ("Set-Cookie", self._cookie_header(raw_tok, int(SESSION_TTL_SEC))),
+                        ("Set-Cookie", self._captcha_cookie_header("", 0)),
+                    ],
                 )
                 return
 

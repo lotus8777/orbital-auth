@@ -665,6 +665,15 @@ html[data-bs-theme='light'] .auth-code-btn {
   text-decoration: underline;
 }
 
+.cap-img {
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  background: #f4f6fa;
+  flex-shrink: 0;
+}
+
 /* Modals */
 .modal-backdrop.show {
   opacity: 0.65;

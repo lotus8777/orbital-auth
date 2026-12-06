@@ -54,6 +54,8 @@ export function App() {
   // Login / Register state
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
+  const [loginCaptcha, setLoginCaptcha] = useState('');
+  const [captchaNonce, setCaptchaNonce] = useState<number>(() => Date.now());
   const [regUser, setRegUser] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regDisplay, setRegDisplay] = useState('');
@@ -141,6 +143,10 @@ export function App() {
       setErr('');
       const inv = next.params.get('invite');
       if (inv) setRegInvite(inv);
+      if (next.view === 'login') {
+        setLoginCaptcha('');
+        setCaptchaNonce(Date.now());
+      }
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -210,11 +216,18 @@ export function App() {
     const res = await fetch('./api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ login: loginId, password, return_to: returnTo }),
+      body: JSON.stringify({
+        login: loginId,
+        password,
+        captcha: loginCaptcha,
+        return_to: returnTo,
+      }),
     });
     const data = await res.json();
     if (!res.ok) {
       setErr(data.error || (zh ? '登录失败' : 'Login failed'));
+      setLoginCaptcha('');
+      setCaptchaNonce(Date.now());
       return;
     }
     if (data.redirect_url) {
@@ -222,6 +235,7 @@ export function App() {
       return;
     }
     setPassword('');
+    setLoginCaptcha('');
     await refreshMe();
     navigate('#/');
   };
@@ -1000,6 +1014,33 @@ export function App() {
                         className="form-control"
                         autoComplete="current-password"
                         required
+                      />
+                    </div>
+                    <div className="d-flex gap-2 mb-3">
+                      <div className="input-group flex-grow-1">
+                        <span className="input-group-text">
+                          <i className="bi bi-shield-check" />
+                        </span>
+                        <input
+                          value={loginCaptcha}
+                          onChange={(e) => setLoginCaptcha(e.target.value)}
+                          placeholder={zh ? '验证码' : 'Captcha'}
+                          autoComplete="off"
+                          autoCapitalize="characters"
+                          maxLength={6}
+                          className="form-control font-mono-num"
+                          required
+                        />
+                      </div>
+                      <img
+                        className="cap-img"
+                        src={`./api/captcha?t=${captchaNonce}`}
+                        alt={zh ? '验证码' : 'Captcha'}
+                        title={zh ? '点击刷新验证码' : 'Click to refresh captcha'}
+                        onClick={() => {
+                          setLoginCaptcha('');
+                          setCaptchaNonce(Date.now());
+                        }}
                       />
                     </div>
                     <button type="submit" className="btn auth-btn w-100">
