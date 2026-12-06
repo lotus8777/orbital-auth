@@ -25,6 +25,13 @@ CAPTCHA_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CAPTCHA_TTL_SEC = 300
 
 
+def _normalize_return_to(ret: str) -> str:
+    ret = (ret or "").strip()
+    if ret == "https://3x4y.us.ci" or ret.startswith("https://3x4y.us.ci/"):
+        return "https://sub.1x2y.uk" + (ret[len("https://3x4y.us.ci"):] or "/")
+    return ret
+
+
 def make_captcha(secret: str) -> tuple[str, str]:
     """Generate a 4-char captcha code and signed stateless cookie token."""
     code = "".join(secrets.choice(CAPTCHA_ALPHABET) for _ in range(4))
@@ -411,7 +418,7 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                 if auth_res:
                     raw_tok, user_dto = auth_res
                     headers.append(("Set-Cookie", self._cookie_header(raw_tok, int(SESSION_TTL_SEC))))
-                    ret = str(body.get("return_to") or "").strip()
+                    ret = _normalize_return_to(str(body.get("return_to") or ""))
                     redirect_url = ret if db.is_allowed_redirect(ret) else ""
                     self._send_json(HTTPStatus.OK, {"user": user_dto, "redirect_url": redirect_url}, headers)
                     return
@@ -450,7 +457,7 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                     self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid username/email or password"})
                     return
                 raw_tok, user = res
-                ret = str(body.get("return_to") or "").strip()
+                ret = _normalize_return_to(str(body.get("return_to") or ""))
                 redirect_url = ret if db.is_allowed_redirect(ret) else ""
                 self._send_json(
                     HTTPStatus.OK,

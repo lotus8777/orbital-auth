@@ -210,6 +210,26 @@ export function App() {
 
   const returnTo = route.params.get('return_to') || '';
 
+  useEffect(() => {
+    if (loading || !user || !returnTo) return;
+    if (route.view !== 'login' && route.view !== 'register') return;
+    try {
+      let target = returnTo.trim();
+      if (target === 'https://3x4y.us.ci' || target.startsWith('https://3x4y.us.ci/')) {
+        target = 'https://sub.1x2y.uk' + (target.slice('https://3x4y.us.ci'.length) || '/');
+      }
+      const parsed = new URL(target);
+      if (
+        parsed.protocol === 'https:' &&
+        (parsed.hostname === '1x2y.uk' || parsed.hostname.endsWith('.1x2y.uk'))
+      ) {
+        window.location.href = parsed.toString();
+      }
+    } catch {
+      // ignore invalid return_to URL
+    }
+  }, [loading, user, route.view, returnTo]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
