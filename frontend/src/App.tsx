@@ -46,7 +46,7 @@ function formatTs(ts: number, emptyLabel = '-'): string {
 }
 
 export function App() {
-  const [dark, setDark] = useState<boolean>(() => localStorage.getItem('orbital_auth_theme') !== 'light');
+  const [dark, setDark] = useState<boolean>(() => localStorage.getItem('orbital_auth_amd_theme') !== 'light');
   const [lang, setLang] = useState<'zh' | 'en'>(() => (localStorage.getItem('orbital_auth_lang') === 'en' ? 'en' : 'zh'));
   const [route, setRoute] = useState(parseHashRoute);
   const [config, setConfig] = useState<AuthConfig>({
@@ -129,7 +129,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
-    localStorage.setItem('orbital_auth_theme', dark ? 'dark' : 'light');
+    localStorage.setItem('orbital_auth_amd_theme', dark ? 'dark' : 'light');
   }, [dark]);
 
   useEffect(() => {
@@ -696,36 +696,61 @@ export function App() {
           </video>
           <div className="bg-overlay" />
 
-          <div className="auth-float-controls">
-            {user && (
-              <button
-                type="button"
-                onClick={() => navigate('#/')}
-                className="auth-float-btn"
-              >
-                <i className="bi bi-person-badge" />
-                <span>{zh ? '返回中心' : 'Hub'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setLang(zh ? 'en' : 'zh')}
-              className="auth-float-btn"
-              title={zh ? 'Switch Language' : '切换语言'}
-            >
-              <span>{zh ? 'EN' : '中'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDark(!dark)}
-              className="auth-float-btn"
-              title={dark ? (zh ? '切换浅色模式' : 'Light Mode') : zh ? '切换深色模式' : 'Dark Mode'}
-            >
-              <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill'}`} />
-            </button>
-          </div>
+          <div className="auth-page-wrap">
+            <header className="amd-topbar">
+              <div className="amd-topbar-inner">
+                <a
+                  href="#/login"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(user ? '#/' : '#/login');
+                  }}
+                  className="amd-brand"
+                >
+                  <span className="amd-wordmark">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M2 2h20v20l-6-6V8H8L2 2Z" fill="#ffffff" />
+                      <path d="M2 10v12h12l-5-5H7v-2L2 10Z" fill="#00c2de" />
+                    </svg>
+                    <span>1X2Y</span>
+                  </span>
+                  <span className="amd-brand-sep" />
+                  <span className="amd-brand-sub">{config.site_title}</span>
+                </a>
 
-          <main className="auth-shell">
+                <div className="amd-topbar-actions">
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('#/')}
+                      className="amd-top-btn"
+                    >
+                      <i className="bi bi-person-badge" />
+                      <span>{zh ? '返回中心' : 'Hub'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setLang(zh ? 'en' : 'zh')}
+                    className="amd-top-btn"
+                    title={zh ? 'Switch Language' : '切换语言'}
+                  >
+                    <i className="bi bi-translate" />
+                    <span>{zh ? 'EN' : '中'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDark(!dark)}
+                    className="amd-top-btn amd-top-btn-icon"
+                    title={dark ? (zh ? '切换浅色模式' : 'Light Mode') : zh ? '切换深色模式' : 'Dark Mode'}
+                  >
+                    <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill'}`} />
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            <main className="auth-shell">
             {route.view === 'authorize' ? (
               user ? (
                 <div className="auth-card">
@@ -740,6 +765,7 @@ export function App() {
                           }}
                         />
                       </div>
+                      <div className="amd-kicker mt-3">1X2Y IDENTITY · OAUTH2 AUTHORIZATION</div>
                       <div className="auth-title">{zh ? '授权登录确认' : 'Authorize Application'}</div>
                       <div className="auth-sub">
                         {zh
@@ -752,7 +778,7 @@ export function App() {
                       style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.18)' }}
                     >
                       <div className="d-flex align-items-center gap-2">
-                        <i className="bi bi-person-circle" style={{ color: '#EC407A' }} />
+                        <i className="bi bi-person-circle" style={{ color: '#00c2de' }} />
                         <span>
                           {user.display_name} (@{user.username})
                         </span>
@@ -785,7 +811,8 @@ export function App() {
                         }}
                       />
                     </div>
-                    <div className="auth-title">{zh ? '需要登录授权' : 'Sign In Required'}</div>
+                      <div className="amd-kicker mt-3">1X2Y IDENTITY · SIGN IN REQUIRED</div>
+                      <div className="auth-title">{zh ? '需要登录授权' : 'Sign In Required'}</div>
                     <div className="auth-sub">
                       {zh
                         ? '请先登录 1x2y 统一账号，再授权应用访问你的身份信息。'
@@ -814,7 +841,8 @@ export function App() {
                         }}
                       />
                     </div>
-                    <div className="auth-title">{zh ? '忘记密码' : 'Reset Password'}</div>
+                      <div className="amd-kicker mt-3">1X2Y IDENTITY · PASSWORD RECOVERY</div>
+                      <div className="auth-title">{zh ? '忘记密码' : 'Reset Password'}</div>
                     <div className="auth-sub">
                       {zh ? '接收 6 位邮箱验证码，重置后旧会话自动失效' : 'Receive a 6-digit email code to set a new password'}
                     </div>
@@ -907,7 +935,8 @@ export function App() {
                         }}
                       />
                     </div>
-                    <div className="auth-title">{zh ? '注册账号' : 'Create Account'}</div>
+                      <div className="amd-kicker mt-3">1X2Y IDENTITY · REGISTRATION</div>
+                      <div className="auth-title">{zh ? '注册账号' : 'Create Account'}</div>
                     <div className="auth-sub">{config.site_subtitle}</div>
                   </div>
                   {notice && <div className="alert alert-success py-2 small">{notice}</div>}
@@ -1035,7 +1064,8 @@ export function App() {
                         }}
                       />
                     </div>
-                    <div className="auth-title">{config.site_title}</div>
+                      <div className="amd-kicker mt-3">1X2Y IDENTITY · UNIFIED SSO SIGN IN</div>
+                      <div className="auth-title">{config.site_title}</div>
                     <div className="auth-sub">{config.site_subtitle}</div>
                   </div>
                   <form onSubmit={handleLogin}>
@@ -1145,156 +1175,251 @@ export function App() {
                 </div>
               </div>
             )}
-          </main>
+            </main>
+          </div>
         </>
       ) : (
         <>
-          {/* Google Account Material 3 Topbar */}
-          <header className="g-topbar">
-            <a
-              href="#/"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('#/');
-              }}
-              className="g-brand"
-            >
-              <span className="g-brand-dot">
-                <i className="bi bi-shield-lock-fill" />
-              </span>
-              <span>{config.site_title}</span>
-            </a>
-
-            <div className="g-topbar-actions">
-              <button
-                type="button"
-                onClick={() => setLang(zh ? 'en' : 'zh')}
-                className="g-icon-btn g-icon-btn-text"
-                title={zh ? 'Switch Language' : '切换语言'}
-              >
-                <i className="bi bi-translate me-1" />
-                <span>{zh ? 'EN' : '中'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDark(!dark)}
-                className="g-icon-btn"
-                title={dark ? (zh ? '切换浅色模式' : 'Light Mode') : zh ? '切换深色模式' : 'Dark Mode'}
-              >
-                <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill'}`} />
-              </button>
-              {user && (
-                <>
-                  <span
-                    className="g-avatar-sm ms-1"
-                    title={`${user.display_name} (@${user.username})`}
-                  >
-                    {(user.display_name || user.username).slice(0, 1).toUpperCase()}
+          {/* AMD Developer Style Two-Tier Sticky Header */}
+          <div className="amd-header-wrap">
+            <header className="amd-topbar">
+              <div className="amd-topbar-inner">
+                <a
+                  href="#/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('#/');
+                  }}
+                  className="amd-brand"
+                >
+                  <span className="amd-wordmark">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M2 2h20v20l-6-6V8H8L2 2Z" fill="#ffffff" />
+                      <path d="M2 10v12h12l-5-5H7v-2L2 10Z" fill="#00c2de" />
+                    </svg>
+                    <span>1X2Y</span>
                   </span>
+                  <span className="amd-brand-sep" />
+                  <span className="amd-brand-sub">{config.site_title}</span>
+                </a>
+
+                <div className="amd-topbar-actions">
                   <button
                     type="button"
-                    onClick={handleLogout}
-                    className="g-icon-btn"
-                    title={zh ? '退出登录' : 'Sign Out'}
+                    onClick={() => setLang(zh ? 'en' : 'zh')}
+                    className="amd-top-btn"
+                    title={zh ? 'Switch Language' : '切换语言'}
                   >
-                    <i className="bi bi-box-arrow-right" />
+                    <i className="bi bi-translate" />
+                    <span>{zh ? 'EN' : '中'}</span>
                   </button>
-                </>
-              )}
-            </div>
-          </header>
+                  <button
+                    type="button"
+                    onClick={() => setDark(!dark)}
+                    className="amd-top-btn amd-top-btn-icon"
+                    title={dark ? (zh ? '切换浅色模式' : 'Light Mode') : zh ? '切换深色模式' : 'Dark Mode'}
+                  >
+                    <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill'}`} />
+                  </button>
+                  {user && (
+                    <>
+                      <span
+                        className="amd-user-chip"
+                        title={`${user.display_name} (@${user.username})`}
+                      >
+                        <span className="amd-avatar-sq">
+                          {(user.display_name || user.username).slice(0, 1).toUpperCase()}
+                        </span>
+                        <span className="d-none sm-inline d-sm-inline font-mono-num">
+                          @{user.username}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="amd-top-btn amd-top-btn-icon"
+                        title={zh ? '退出登录' : 'Sign Out'}
+                      >
+                        <i className="bi bi-box-arrow-right" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </header>
 
-          {/* Google Account 2-Column Shell */}
-          <div className="g-shell flex-grow-1">
-            <aside className="g-sidebar">
-              <button
-                type="button"
-                onClick={() => navigate('#/')}
-                className={`g-nav-item ${route.view === 'hub' ? 'active' : ''}`}
-              >
-                <span className="g-nav-item-main">
-                  <i className="bi bi-person-circle" />
-                  <span>{zh ? '个人信息' : 'Personal info'}</span>
+            <nav className="amd-navbar" aria-label={zh ? '主导航' : 'Primary Navigation'}>
+              <div className="amd-navbar-inner">
+                <div className="amd-nav-list">
+                  <button
+                    type="button"
+                    onClick={() => navigate('#/')}
+                    className={`amd-nav-link ${route.view === 'hub' ? 'active' : ''}`}
+                  >
+                    <i className="bi bi-person-circle" />
+                    <span>{zh ? '个人信息' : 'Personal Info'}</span>
+                  </button>
+
+                  {user?.role === 'admin' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminTab('settings');
+                          navigate('#/admin?tab=settings');
+                        }}
+                        className={`amd-nav-link ${route.view === 'admin' && adminTab === 'settings' ? 'active' : ''}`}
+                      >
+                        <i className="bi bi-sliders" />
+                        <span>{zh ? '全局配置' : 'Settings'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminTab('users');
+                          navigate('#/admin?tab=users');
+                        }}
+                        className={`amd-nav-link ${route.view === 'admin' && adminTab === 'users' ? 'active' : ''}`}
+                      >
+                        <i className="bi bi-people" />
+                        <span>{zh ? '用户管理' : 'Users'}</span>
+                        <span className="amd-nav-badge">{overview?.users.length ?? 0}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminTab('invites');
+                          navigate('#/admin?tab=invites');
+                        }}
+                        className={`amd-nav-link ${route.view === 'admin' && adminTab === 'invites' ? 'active' : ''}`}
+                      >
+                        <i className="bi bi-ticket-perforated" />
+                        <span>{zh ? '邀请码' : 'Invites'}</span>
+                        <span className="amd-nav-badge">{overview?.invites.length ?? 0}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminTab('clients');
+                          navigate('#/admin?tab=clients');
+                        }}
+                        className={`amd-nav-link ${route.view === 'admin' && adminTab === 'clients' ? 'active' : ''}`}
+                      >
+                        <i className="bi bi-app-indicator" />
+                        <span>{zh ? 'OAuth 应用' : 'OAuth Clients'}</span>
+                        <span className="amd-nav-badge">{overview?.clients.length ?? 0}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminTab('logs');
+                          navigate('#/admin?tab=logs');
+                        }}
+                        className={`amd-nav-link ${route.view === 'admin' && adminTab === 'logs' ? 'active' : ''}`}
+                      >
+                        <i className="bi bi-journal-text" />
+                        <span>{zh ? '审计日志' : 'Audit Logs'}</span>
+                        <span className="amd-nav-badge">{overview?.audit_logs.length ?? 0}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                <span className="amd-nav-scope d-none d-md-inline-flex align-items-center gap-1">
+                  <i className="bi bi-shield-check" />
+                  <span>SSO · .1x2y.uk</span>
                 </span>
-              </button>
+              </div>
+            </nav>
+          </div>
 
-              {user?.role === 'admin' && (
-                <>
-                  <div className="g-sidebar-label">{zh ? '管理控制台' : 'Admin Console'}</div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdminTab('settings');
-                      navigate('#/admin?tab=settings');
-                    }}
-                    className={`g-nav-item ${route.view === 'admin' && adminTab === 'settings' ? 'active' : ''}`}
-                  >
-                    <span className="g-nav-item-main">
-                      <i className="bi bi-sliders" />
-                      <span>{zh ? '全局配置' : 'Settings'}</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdminTab('users');
-                      navigate('#/admin?tab=users');
-                    }}
-                    className={`g-nav-item ${route.view === 'admin' && adminTab === 'users' ? 'active' : ''}`}
-                  >
-                    <span className="g-nav-item-main">
-                      <i className="bi bi-people" />
-                      <span>{zh ? '用户管理' : 'Users'}</span>
-                    </span>
-                    <span className="g-nav-count">{overview?.users.length ?? 0}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdminTab('invites');
-                      navigate('#/admin?tab=invites');
-                    }}
-                    className={`g-nav-item ${route.view === 'admin' && adminTab === 'invites' ? 'active' : ''}`}
-                  >
-                    <span className="g-nav-item-main">
-                      <i className="bi bi-ticket-perforated" />
-                      <span>{zh ? '邀请码' : 'Invites'}</span>
-                    </span>
-                    <span className="g-nav-count">{overview?.invites.length ?? 0}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdminTab('clients');
-                      navigate('#/admin?tab=clients');
-                    }}
-                    className={`g-nav-item ${route.view === 'admin' && adminTab === 'clients' ? 'active' : ''}`}
-                  >
-                    <span className="g-nav-item-main">
-                      <i className="bi bi-app-indicator" />
-                      <span>{zh ? 'OAuth 应用' : 'OAuth Clients'}</span>
-                    </span>
-                    <span className="g-nav-count">{overview?.clients.length ?? 0}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdminTab('logs');
-                      navigate('#/admin?tab=logs');
-                    }}
-                    className={`g-nav-item ${route.view === 'admin' && adminTab === 'logs' ? 'active' : ''}`}
-                  >
-                    <span className="g-nav-item-main">
-                      <i className="bi bi-journal-text" />
-                      <span>{zh ? '审计日志' : 'Audit Logs'}</span>
-                    </span>
-                    <span className="g-nav-count">{overview?.audit_logs.length ?? 0}</span>
-                  </button>
-                </>
-              )}
-            </aside>
+          {/* AMD Dark Geometric Hero Band */}
+          {!loading && user && (
+            <section className="amd-hero-band">
+              <div className="amd-hero-inner">
+                {route.view === 'admin' && user.role === 'admin' ? (
+                  <div className="amd-hero-panel">
+                    <div>
+                      <div className="amd-kicker">1X2Y ADMIN CONSOLE · SYSTEM POLICY</div>
+                      <h1 className="amd-hero-title">{zh ? '统一身份管理控制台' : 'Unified Identity Admin Console'}</h1>
+                      <p className="amd-hero-sub">
+                        {zh
+                          ? '统一管理全局身份策略、用户角色权限、注册邀请码、OAuth2 接入应用与安全审计日志。'
+                          : 'Manage global authentication policies, user roles, invite codes, OAuth2 clients, and security audit logs.'}
+                      </p>
+                    </div>
+                    <div className="amd-hero-actions">
+                      <button
+                        type="button"
+                        onClick={() => navigate('#/')}
+                        className="btn btn-amd-gold-outline px-3 py-2"
+                      >
+                        <i className="bi bi-person-circle me-2" />
+                        {zh ? '返回个人资料' : 'Personal Info'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openEditSettingsModal}
+                        className="btn btn-amd-cyan px-3 py-2"
+                      >
+                        <i className="bi bi-sliders me-2" />
+                        {zh ? '修改全局配置' : 'Edit Settings'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="amd-hero-panel">
+                    <div>
+                      <div className="amd-kicker">
+                        1X2Y IDENTITY PORTAL · {user.role.toUpperCase()}
+                      </div>
+                      <h1 className="amd-hero-title">
+                        {zh ? `欢迎使用，${user.display_name}` : `Welcome, ${user.display_name}`}
+                      </h1>
+                      <p className="amd-hero-sub">
+                        {zh
+                          ? '管理你的 1x2y 统一账号基本信息、联系邮箱与安全凭证，跨全站子域名及协作服务单点通行。'
+                          : 'Manage your 1x2y profile, verified email, and security credentials across all connected services.'}
+                      </p>
+                    </div>
+                    <div className="amd-hero-actions">
+                      <button
+                        type="button"
+                        onClick={openEditProfileModal}
+                        className="btn btn-amd-gold px-4 py-2 d-inline-flex align-items-center gap-2"
+                      >
+                        <i className="bi bi-pencil-square" />
+                        <span>{zh ? '编辑资料' : 'Edit Profile'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openChangePasswordModal}
+                        className="btn btn-amd-gold-outline px-4 py-2 d-inline-flex align-items-center gap-2"
+                      >
+                        <i className="bi bi-key" />
+                        <span>{zh ? '修改密码' : 'Change Password'}</span>
+                      </button>
+                      {user.role === 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdminTab('users');
+                            navigate('#/admin?tab=users');
+                          }}
+                          className="btn btn-amd-cyan px-4 py-2 d-inline-flex align-items-center gap-2"
+                        >
+                          <i className="bi bi-shield-lock" />
+                          <span>{zh ? '管理控制台' : 'Admin Console'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
 
-            <main className="g-main">
+          <main className="amd-container flex-grow-1">
               {notice && (
                 <div className="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
                   <i className="bi bi-check-circle-fill" />
@@ -1317,14 +1442,6 @@ export function App() {
                 </div>
               ) : route.view === 'admin' && user?.role === 'admin' ? (
                 <div className="vstack gap-4">
-                  <div className="g-page-header">
-                    <div>
-                      <h1 className="g-page-title">{zh ? '管理控制台' : 'Admin Console'}</h1>
-                      <div className="g-page-sub">
-                        {zh ? '统一管理身份策略、账号权限、邀请码、接入应用与安全审计' : 'Manage policies, users, invites, OAuth apps, and audit logs'}
-                      </div>
-                    </div>
-                  </div>
 
                   {/* Tonal Material 3 Stat Tiles */}
                   <div className="g-stat-grid">
@@ -1807,157 +1924,231 @@ export function App() {
             )}
           </div>
         ) : !user ? null : (
-          /* Google Account Personal Info Hub — Tables + Modals */
-          <div className="vstack gap-4 mx-auto" style={{ maxWidth: '840px' }}>
-            <section className="g-hero">
-              <div className="g-avatar-ring">
-                <div className="g-avatar-lg">
-                  {(user.display_name || user.username).slice(0, 1).toUpperCase()}
+          /* AMD Developer Asymmetric 2fr/1fr Identity Hub */
+          <div className="amd-hub-grid">
+            <div className="vstack gap-4">
+              {/* Card 1: Basic Info Table */}
+              <div className="card">
+                <div className="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <div>
+                    <div className="fw-semibold fs-6 d-flex align-items-center gap-2">
+                      <i className="bi bi-person-vcard text-primary" />
+                      <span>{zh ? '基本信息' : 'Basic Info'}</span>
+                    </div>
+                    <div className="impact-note">
+                      <span>{zh ? '你在 1x2y 生态服务中显示的基础身份档案' : 'Identity attributes visible across 1x2y services'}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle">
+                    <tbody>
+                      <tr>
+                        <td className="text-body-secondary" style={{ width: '210px' }}>{zh ? '用户名' : 'Username'}</td>
+                        <td className="font-mono-num fw-semibold">@{user.username}</td>
+                        <td className="text-end text-body-secondary small" style={{ width: '48px' }} />
+                      </tr>
+                      <tr className="g-row-clickable" onClick={openEditProfileModal}>
+                        <td className="text-body-secondary">{zh ? '显示昵称' : 'Display name'}</td>
+                        <td className="fw-medium">{user.display_name}</td>
+                        <td className="text-end text-body-secondary">
+                          <i className="bi bi-chevron-right" />
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="text-body-secondary">{zh ? '角色权限' : 'Role'}</td>
+                        <td>
+                          <span className={`badge-soft ${user.role === 'admin' ? 'badge-soft-accent' : 'badge-soft-muted'}`}>
+                            {user.role.toUpperCase()}
+                          </span>
+                        </td>
+                        <td className="text-end" />
+                      </tr>
+                      <tr>
+                        <td className="text-body-secondary">{zh ? '账号状态' : 'Account status'}</td>
+                        <td>
+                          <span className={`badge-soft ${user.status === 'active' ? 'badge-soft-ok' : 'badge-soft-err'}`}>
+                            {user.status.toUpperCase()}
+                          </span>
+                        </td>
+                        <td className="text-end" />
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </div>
-              <h1 className="g-hero-title">
-                {zh ? `欢迎使用，${user.display_name}` : `Welcome, ${user.display_name}`}
-              </h1>
-              <p className="g-hero-sub">
-                {zh
-                  ? '管理你的 1x2y 统一账号基本信息、联系邮箱与安全凭证，点击表格行或操作按钮可在弹窗中修改。'
-                  : 'Manage your basic info, contact email, and security credentials across .1x2y.uk services.'}
-              </p>
-              <div className="d-flex justify-content-center flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={openEditProfileModal}
-                  className="btn btn-primary px-4 d-inline-flex align-items-center gap-2"
-                >
-                  <i className="bi bi-pencil-square" />
-                  <span>{zh ? '编辑资料' : 'Edit Profile'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={openChangePasswordModal}
-                  className="btn btn-outline-primary px-4 d-inline-flex align-items-center gap-2"
-                >
-                  <i className="bi bi-key" />
-                  <span>{zh ? '修改密码' : 'Change Password'}</span>
-                </button>
-              </div>
-            </section>
 
-            {/* Card 1: Basic Info Table */}
-            <div className="card">
-              <div className="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div>
+              {/* Card 2: Contact & Security Table */}
+              <div className="card">
+                <div className="card-header">
                   <div className="fw-semibold fs-6 d-flex align-items-center gap-2">
-                    <i className="bi bi-person-vcard text-primary" />
-                    <span>{zh ? '基本信息' : 'Basic info'}</span>
+                    <i className="bi bi-shield-check text-primary" />
+                    <span>{zh ? '联系信息与安全' : 'Contact Info & Security'}</span>
                   </div>
                   <div className="impact-note">
-                    <span>{zh ? '你在 1x2y 生态服务中显示的基础身份档案' : 'Identity attributes visible across 1x2y services'}</span>
+                    <span>{zh ? '用于登录验证、密码找回与跨站点统一会话' : 'Used for login verification, password reset, and SSO session'}</span>
                   </div>
                 </div>
-              </div>
-              <div className="table-responsive">
-                <table className="table table-hover align-middle">
-                  <tbody>
-                    <tr>
-                      <td className="text-body-secondary" style={{ width: '220px' }}>{zh ? '用户名' : 'Username'}</td>
-                      <td className="font-mono-num fw-semibold">@{user.username}</td>
-                      <td className="text-end text-body-secondary small" style={{ width: '48px' }} />
-                    </tr>
-                    <tr className="g-row-clickable" onClick={openEditProfileModal}>
-                      <td className="text-body-secondary">{zh ? '显示昵称' : 'Display name'}</td>
-                      <td className="fw-medium">{user.display_name}</td>
-                      <td className="text-end text-body-secondary">
-                        <i className="bi bi-chevron-right" />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="text-body-secondary">{zh ? '角色权限' : 'Role'}</td>
-                      <td>
-                        <span className={`badge-soft ${user.role === 'admin' ? 'badge-soft-accent' : 'badge-soft-muted'}`}>
-                          {user.role.toUpperCase()}
-                        </span>
-                      </td>
-                      <td className="text-end" />
-                    </tr>
-                    <tr>
-                      <td className="text-body-secondary">{zh ? '账号状态' : 'Account status'}</td>
-                      <td>
-                        <span className={`badge-soft ${user.status === 'active' ? 'badge-soft-ok' : 'badge-soft-err'}`}>
-                          {user.status.toUpperCase()}
-                        </span>
-                      </td>
-                      <td className="text-end" />
-                    </tr>
-                  </tbody>
-                </table>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle">
+                    <tbody>
+                      <tr className="g-row-clickable" onClick={openEditProfileModal}>
+                        <td className="text-body-secondary" style={{ width: '210px' }}>{zh ? '电子邮箱' : 'Email'}</td>
+                        <td className="font-mono-num">
+                          <span className="me-2">{user.email}</span>
+                          {user.email_verified ? (
+                            <span className="badge-soft badge-soft-ok">
+                              <i className="bi bi-check-circle" />
+                              {zh ? '已验证' : 'Verified'}
+                            </span>
+                          ) : (
+                            <span className="badge-soft badge-soft-muted">{zh ? '未验证' : 'Unverified'}</span>
+                          )}
+                        </td>
+                        <td className="text-end text-body-secondary" style={{ width: '48px' }}>
+                          <i className="bi bi-chevron-right" />
+                        </td>
+                      </tr>
+                      <tr className="g-row-clickable" onClick={openChangePasswordModal}>
+                        <td className="text-body-secondary">{zh ? '登录密码' : 'Password'}</td>
+                        <td>
+                          <span className="font-mono-num me-2">••••••••••••</span>
+                          <span className="amd-cyan-link small">{zh ? '点击修改密码 →' : 'Update password →'}</span>
+                        </td>
+                        <td className="text-end text-body-secondary">
+                          <i className="bi bi-chevron-right" />
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="text-body-secondary">{zh ? '统一登录态' : 'SSO Scope'}</td>
+                        <td>
+                          <span className="badge-soft badge-soft-accent font-mono-num">
+                            <i className="bi bi-shield-check" />
+                            .1x2y.uk
+                          </span>
+                        </td>
+                        <td className="text-end" />
+                      </tr>
+                      <tr>
+                        <td className="text-body-secondary">{zh ? '最近登录' : 'Last login'}</td>
+                        <td className="font-mono-num small text-body-secondary">{formatTs(user.last_login_at)}</td>
+                        <td className="text-end" />
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
-            {/* Card 2: Contact & Security Table */}
-            <div className="card">
-              <div className="card-header">
-                <div className="fw-semibold fs-6 d-flex align-items-center gap-2">
-                  <i className="bi bi-shield-check text-primary" />
-                  <span>{zh ? '联系信息与安全' : 'Contact info & security'}</span>
+            {/* Right Utility Column (1fr) */}
+            <aside className="vstack gap-4">
+              <div className="card">
+                <div className="card-header">
+                  <div className="fw-semibold fs-6 d-flex align-items-center gap-2">
+                    <i className="bi bi-grid-1x2 text-primary" />
+                    <span>{zh ? '账号状态概览' : 'Identity Snapshot'}</span>
+                  </div>
                 </div>
-                <div className="impact-note">
-                  <span>{zh ? '用于登录验证、密码找回与跨站点统一会话' : 'Used for login verification, password reset, and SSO session'}</span>
+                <div className="p-3 amd-bento-2col">
+                  <div className="amd-tile">
+                    <div className="small text-body-secondary">{zh ? '角色' : 'Role'}</div>
+                    <div className="fw-bold font-mono-num mt-1" style={{ color: 'var(--amd-gold-light)' }}>
+                      {user.role.toUpperCase()}
+                    </div>
+                  </div>
+                  <div className="amd-tile">
+                    <div className="small text-body-secondary">{zh ? '状态' : 'Status'}</div>
+                    <div className="fw-bold font-mono-num mt-1" style={{ color: 'var(--amd-ok)' }}>
+                      {user.status.toUpperCase()}
+                    </div>
+                  </div>
+                  <div className="amd-tile">
+                    <div className="small text-body-secondary">{zh ? '邮箱' : 'Email'}</div>
+                    <div className="fw-bold font-mono-num mt-1" style={{ color: 'var(--amd-cyan)' }}>
+                      {user.email_verified ? (zh ? '已核验' : 'VERIFIED') : (zh ? '待核验' : 'UNVERIFIED')}
+                    </div>
+                  </div>
+                  <div className="amd-tile">
+                    <div className="small text-body-secondary">{zh ? '作用域' : 'SSO Scope'}</div>
+                    <div className="fw-bold font-mono-num mt-1">.1x2y.uk</div>
+                  </div>
                 </div>
               </div>
-              <div className="table-responsive">
-                <table className="table table-hover align-middle">
-                  <tbody>
-                    <tr className="g-row-clickable" onClick={openEditProfileModal}>
-                      <td className="text-body-secondary" style={{ width: '220px' }}>{zh ? '电子邮箱' : 'Email'}</td>
-                      <td className="font-mono-num">
-                        <span className="me-2">{user.email}</span>
-                        {user.email_verified ? (
-                          <span className="badge-soft badge-soft-ok">
-                            <i className="bi bi-check-circle" />
-                            {zh ? '已验证' : 'Verified'}
-                          </span>
-                        ) : (
-                          <span className="badge-soft badge-soft-muted">{zh ? '未验证' : 'Unverified'}</span>
-                        )}
-                      </td>
-                      <td className="text-end text-body-secondary" style={{ width: '48px' }}>
-                        <i className="bi bi-chevron-right" />
-                      </td>
-                    </tr>
-                    <tr className="g-row-clickable" onClick={openChangePasswordModal}>
-                      <td className="text-body-secondary">{zh ? '登录密码' : 'Password'}</td>
-                      <td>
-                        <span className="font-mono-num me-2">••••••••••••</span>
-                        <span className="text-body-secondary small">{zh ? '点击修改密码' : 'Click to update'}</span>
-                      </td>
-                      <td className="text-end text-body-secondary">
-                        <i className="bi bi-chevron-right" />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="text-body-secondary">{zh ? '统一登录态' : 'SSO Scope'}</td>
-                      <td>
-                        <span className="badge-soft badge-soft-ok font-mono-num">
-                          <i className="bi bi-shield-check" />
-                          .1x2y.uk
-                        </span>
-                      </td>
-                      <td className="text-end" />
-                    </tr>
-                    <tr>
-                      <td className="text-body-secondary">{zh ? '最近登录' : 'Last login'}</td>
-                      <td className="font-mono-num small text-body-secondary">{formatTs(user.last_login_at)}</td>
-                      <td className="text-end" />
-                    </tr>
-                  </tbody>
-                </table>
+
+              <div className="card">
+                <div className="card-header">
+                  <div className="fw-semibold fs-6 d-flex align-items-center gap-2">
+                    <i className="bi bi-lightning-charge text-primary" />
+                    <span>{zh ? '快捷操作' : 'Quick Actions'}</span>
+                  </div>
+                </div>
+                <div className="p-3 d-grid gap-2">
+                  <button
+                    type="button"
+                    onClick={openEditProfileModal}
+                    className="btn btn-amd-cyan text-start d-flex align-items-center justify-content-between"
+                  >
+                    <span>{zh ? '编辑个人资料' : 'Edit Profile'}</span>
+                    <i className="bi bi-arrow-right" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openChangePasswordModal}
+                    className="btn btn-amd-cyan-outline text-start d-flex align-items-center justify-content-between"
+                  >
+                    <span>{zh ? '更新登录密码' : 'Update Password'}</span>
+                    <i className="bi bi-key" />
+                  </button>
+                  {user.role === 'admin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminTab('users');
+                        navigate('#/admin?tab=users');
+                      }}
+                      className="btn btn-amd-gold-outline text-start d-flex align-items-center justify-content-between"
+                    >
+                      <span>{zh ? '打开管理控制台' : 'Open Admin Console'}</span>
+                      <i className="bi bi-shield-lock" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="btn btn-outline-danger text-start d-flex align-items-center justify-content-between"
+                  >
+                    <span>{zh ? '退出统一登录' : 'Sign Out'}</span>
+                    <i className="bi bi-box-arrow-right" />
+                  </button>
+                </div>
               </div>
-            </div>
+            </aside>
           </div>
             )}
-            </main>
-          </div>
+          </main>
+
+          <footer className="amd-footer">
+            <div className="amd-footer-inner">
+              <div className="d-flex align-items-center gap-2">
+                <span className="amd-wordmark" style={{ fontSize: '1rem' }}>
+                  <span>1X2Y</span>
+                </span>
+                <span className="opacity-50">·</span>
+                <span>{config.site_subtitle}</span>
+              </div>
+              <div className="d-flex align-items-center gap-3 font-mono-num small">
+                <a className="amd-cyan-link" href="https://t.me/KIRBYOFPOPSTAR" target="_blank" rel="noreferrer">
+                  Telegram
+                </a>
+                <a className="amd-cyan-link" href="https://x.com/capybalago" target="_blank" rel="noreferrer">
+                  X
+                </a>
+                <a className="amd-cyan-link" href="https://github.com/lotus8777/orbital-auth" target="_blank" rel="noreferrer">
+                  GitHub
+                </a>
+              </div>
+            </div>
+          </footer>
         </>
       )}
 
