@@ -1788,13 +1788,13 @@ export function App() {
                 <div className="kpi-val">{user.email_verified ? (zh ? '已验证' : 'Verified') : zh ? '未验证' : 'Unverified'}</div>
                 <div className="kpi-sub text-truncate font-mono-num">{user.email}</div>
               </div>
-              <div className="kpi-card kpi-info">
+              <div className={`kpi-card ${user.status === 'active' ? 'kpi-info' : 'kpi-warn'}`}>
                 <div className="kpi-title">
-                  <span>{zh ? '生态互联服务' : 'Connected Apps'}</span>
-                  <i className="bi bi-grid text-info" />
+                  <span>{zh ? '账号状态' : 'Account Status'}</span>
+                  <i className="bi bi-person-check text-info" />
                 </div>
-                <div className="kpi-val font-mono-num">4</div>
-                <div className="kpi-sub">{zh ? '一次登录全站通行' : 'Single sign-on enabled'}</div>
+                <div className="kpi-val">{user.status.toUpperCase()}</div>
+                <div className="kpi-sub font-mono-num">{formatTs(user.last_login_at, zh ? '首次登录' : 'Active')}</div>
               </div>
             </div>
 
@@ -1879,84 +1879,6 @@ export function App() {
                     <tr>
                       <td className="text-body-secondary">{zh ? '最近登录' : 'Last Login'}</td>
                       <td className="font-mono-num small text-body-secondary">{formatTs(user.last_login_at)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="card">
-              <div className="card-header">
-                <div className="fw-semibold d-flex align-items-center gap-2">
-                  <i className="bi bi-grid text-primary" />
-                  <span>{zh ? '关联服务与接口' : 'Connected Services'}</span>
-                </div>
-                <div className="impact-note">
-                  <i className="bi bi-link-45deg" />
-                  <span>{zh ? '以下站点共享 .1x2y.uk 统一登录态，点击即可直接进入' : 'All services below share unified .1x2y.uk SSO session'}</span>
-                </div>
-              </div>
-              <div className="table-responsive">
-                <table className="table table-hover align-middle">
-                  <thead>
-                    <tr>
-                      <th>{zh ? '服务名称' : 'Service'}</th>
-                      <th>{zh ? '地址' : 'Endpoint'}</th>
-                      <th className="text-end">{zh ? '操作' : 'Action'}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="fw-semibold">
-                        <i className="bi bi-diagram-3 text-primary me-2" />
-                        {zh ? 'Sub 订阅分组管理' : 'Sub Group Manager'}
-                      </td>
-                      <td className="font-mono-num small text-body-secondary">https://sub.1x2y.uk/</td>
-                      <td className="text-end">
-                        <a href="https://sub.1x2y.uk/" className="btn btn-sm btn-outline-primary">
-                          <i className="bi bi-box-arrow-up-right me-1" />
-                          {zh ? '打开' : 'Open'}
-                        </a>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="fw-semibold">
-                        <i className="bi bi-activity text-success me-2" />
-                        {zh ? 'VPS Pulse 探针面板' : 'VPS Pulse Dashboard'}
-                      </td>
-                      <td className="font-mono-num small text-body-secondary">https://pulse.1x2y.uk/</td>
-                      <td className="text-end">
-                        <a href="https://pulse.1x2y.uk/" className="btn btn-sm btn-outline-primary">
-                          <i className="bi bi-box-arrow-up-right me-1" />
-                          {zh ? '打开' : 'Open'}
-                        </a>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="fw-semibold">
-                        <i className="bi bi-hdd-network text-info me-2" />
-                        {zh ? '挂载我的 VPS 探针' : 'Connect My VPS Node'}
-                      </td>
-                      <td className="font-mono-num small text-body-secondary">https://pulse.1x2y.uk/#/join</td>
-                      <td className="text-end">
-                        <a href="https://pulse.1x2y.uk/#/join" className="btn btn-sm btn-outline-primary">
-                          <i className="bi bi-box-arrow-up-right me-1" />
-                          {zh ? '前往' : 'Open'}
-                        </a>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="fw-semibold">
-                        <i className="bi bi-braces text-secondary me-2" />
-                        OIDC Discovery
-                      </td>
-                      <td className="font-mono-num small text-body-secondary">/.well-known/openid-configuration</td>
-                      <td className="text-end">
-                        <a href="/.well-known/openid-configuration" target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-secondary">
-                          <i className="bi bi-box-arrow-up-right me-1" />
-                          {zh ? '查看' : 'View'}
-                        </a>
-                      </td>
                     </tr>
                   </tbody>
                 </table>
