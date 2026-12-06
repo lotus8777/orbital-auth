@@ -32,6 +32,14 @@ function parseHashRoute(): { view: RouteView; params: URLSearchParams } {
   return { view: 'hub', params };
 }
 
+function parseAdminTab(params: URLSearchParams): AdminTab | null {
+  const t = params.get('tab');
+  if (t === 'settings' || t === 'users' || t === 'invites' || t === 'clients' || t === 'logs') {
+    return t;
+  }
+  return null;
+}
+
 function formatTs(ts: number, emptyLabel = '-'): string {
   if (!ts || ts <= 0) return emptyLabel;
   return new Date(ts * 1000).toLocaleString();
@@ -72,7 +80,7 @@ export function App() {
   const [resetCooldown, setResetCooldown] = useState(0);
 
   // Admin state
-  const [adminTab, setAdminTab] = useState<AdminTab>('settings');
+  const [adminTab, setAdminTab] = useState<AdminTab>(() => parseAdminTab(parseHashRoute().params) || 'settings');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [copiedKey, setCopiedKey] = useState('');
 
@@ -146,6 +154,10 @@ export function App() {
       if (next.view === 'login') {
         setLoginCaptcha('');
         setCaptchaNonce(Date.now());
+      }
+      if (next.view === 'admin') {
+        const t = parseAdminTab(next.params);
+        if (t) setAdminTab(t);
       }
     };
     window.addEventListener('hashchange', onHash);
