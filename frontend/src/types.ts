@@ -4,6 +4,8 @@ export interface AuthConfig {
   site_title: string;
   site_subtitle: string;
   registration_mode: RegistrationMode;
+  require_email_verify?: boolean;
+  email_enabled?: boolean;
 }
 
 export interface AuthUser {

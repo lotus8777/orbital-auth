@@ -6,8 +6,10 @@ import {
   KeyRound,
   Languages,
   LogOut,
+  Mail,
   Moon,
   Plus,
+  Send,
   Shield,
   Sun,
   Ticket,
@@ -17,12 +19,13 @@ import {
 } from 'lucide-react';
 import { AdminOverview, AuthConfig, AuthUser, RegistrationMode } from './types';
 
-function parseHashRoute(): { view: 'hub' | 'login' | 'register' | 'authorize' | 'admin'; params: URLSearchParams } {
+function parseHashRoute(): { view: 'hub' | 'login' | 'register' | 'reset' | 'authorize' | 'admin'; params: URLSearchParams } {
   const raw = window.location.hash || '#/';
   const [pathPart, queryPart] = raw.replace(/^#/, '').split('?');
   const params = new URLSearchParams(queryPart || '');
   if (pathPart === '/login') return { view: 'login', params };
   if (pathPart === '/register') return { view: 'register', params };
+  if (pathPart === '/reset') return { view: 'reset', params };
   if (pathPart === '/authorize') return { view: 'authorize', params };
   if (pathPart === '/admin') return { view: 'admin', params };
   return { view: 'hub', params };
@@ -50,6 +53,15 @@ export function App() {
   const [regDisplay, setRegDisplay] = useState('');
   const [regPass, setRegPass] = useState('');
   const [regInvite, setRegInvite] = useState(() => parseHashRoute().params.get('invite') || '');
+  const [regCode, setRegCode] = useState('');
+  const [regCooldown, setRegCooldown] = useState(0);
+  const [sendingCode, setSendingCode] = useState(false);
+
+  // Reset password state
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [resetNewPass, setResetNewPass] = useState('');
+  const [resetCooldown, setResetCooldown] = useState(0);
 
   // Profile / Password state
   const [profName, setProfName] = useState('');
@@ -65,6 +77,8 @@ export function App() {
   const [copiedCode, setCopiedCode] = useState('');
   const [clientName, setClientName] = useState('');
   const [clientRedirect, setClientRedirect] = useState('');
+  const [testEmailTo, setTestEmailTo] = useState('');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
 
   // OAuth Authorize state
   const [oauthClientName, setOauthClientName] = useState('');
@@ -77,6 +91,15 @@ export function App() {
   useEffect(() => {
     localStorage.setItem('orbital_auth_lang', lang);
   }, [lang]);
+
+  useEffect(() => {
+    if (regCooldown <= 0 && resetCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setRegCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+      setResetCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [regCooldown, resetCooldown]);
 
   useEffect(() => {
     const onHash = () => {
@@ -168,6 +191,36 @@ export function App() {
     navigate('#/');
   };
 
+  const sendVerifyCode = async (emailAddr: string, purpose: 'register' | 'reset') => {
+    setErr('');
+    if (!emailAddr.trim()) {
+      setErr(zh ? '请先输入电子邮箱' : 'Please enter your email address first');
+      return;
+    }
+    setSendingCode(true);
+    try {
+      const res = await fetch('./api/email/send-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailAddr.trim(), purpose }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErr(data.error || (zh ? '验证码发送失败' : 'Failed to send verification code'));
+        return;
+      }
+      if (purpose === 'register') {
+        setRegCooldown(60);
+      } else {
+        setResetCooldown(60);
+      }
+      setNotice(zh ? '6 位验证码已发送至邮箱，10 分钟内有效' : '6-digit code sent to your email');
+      setTimeout(() => setNotice(''), 4000);
+    } finally {
+      setSendingCode(false);
+    }
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
@@ -180,6 +233,7 @@ export function App() {
         display_name: regDisplay,
         password: regPass,
         invite_code: regInvite,
+        email_code: regCode,
         return_to: returnTo,
       }),
     });
@@ -192,8 +246,33 @@ export function App() {
       window.location.href = data.redirect_url;
       return;
     }
+    setRegCode('');
     await refreshMe();
     navigate('#/');
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr('');
+    const res = await fetch('./api/password/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: resetEmail,
+        code: resetCode,
+        new_password: resetNewPass,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setErr(data.error || (zh ? '密码重置失败' : 'Failed to reset password'));
+      return;
+    }
+    setResetCode('');
+    setResetNewPass('');
+    setNotice(zh ? `账号 ${data.username || ''} 密码已重置，请重新登录` : 'Password reset successful. Please sign in.');
+    setTimeout(() => setNotice(''), 5000);
+    navigate('#/login');
   };
 
   const handleLogout = async () => {
@@ -338,8 +417,78 @@ export function App() {
               </button>
             </div>
           )
-        ) : !user || route.view === 'login' || route.view === 'register' ? (
-          route.view === 'register' ? (
+        ) : !user || route.view === 'login' || route.view === 'register' || route.view === 'reset' ? (
+          route.view === 'reset' ? (
+            <form onSubmit={handleResetPassword} className="orbital-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
+              <div>
+                <h1 className="font-display font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
+                  <KeyRound className="w-5 h-5 text-cyan-400" />
+                  {zh ? '通过邮箱重置密码' : 'Reset Password via Email'}
+                </h1>
+                <p className="text-xs text-[var(--text-muted)] mt-1">
+                  {zh ? '输入注册邮箱接收 6 位验证码，重置后旧登录会话将自动失效。' : 'Receive a 6-digit code via email to set a new password.'}
+                </p>
+              </div>
+              {config.email_enabled === false ? (
+                <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-300">
+                  {zh ? '当前服务器未配置 Resend 邮件服务，请联系管理员协助重置密码。' : 'Email service is not configured on this server.'}
+                </div>
+              ) : (
+                <>
+                  <input
+                    type="email"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder={zh ? '注册电子邮箱' : 'Registered email address'}
+                    className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                    required
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      value={resetCode}
+                      onChange={(e) => setResetCode(e.target.value)}
+                      placeholder={zh ? '6 位邮箱验证码' : '6-digit verification code'}
+                      maxLength={6}
+                      className="flex-1 h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-mono-num text-sm"
+                      required
+                    />
+                    <button
+                      type="button"
+                      disabled={sendingCode || resetCooldown > 0 || !resetEmail.trim()}
+                      onClick={() => sendVerifyCode(resetEmail, 'reset')}
+                      className="px-3.5 h-10 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 disabled:opacity-50 text-xs font-medium text-cyan-300 whitespace-nowrap cursor-pointer"
+                    >
+                      {resetCooldown > 0 ? `${resetCooldown}s` : zh ? '发送验证码' : 'Send Code'}
+                    </button>
+                  </div>
+                  <input
+                    type="password"
+                    value={resetNewPass}
+                    onChange={(e) => setResetNewPass(e.target.value)}
+                    placeholder={zh ? '设置新密码（至少 6 位）' : 'New password (min 6 chars)'}
+                    className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                    required
+                  />
+                  {err && <div className="text-xs text-rose-400">{err}</div>}
+                  <button
+                    type="submit"
+                    className="w-full h-10 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm cursor-pointer"
+                  >
+                    {zh ? '确认重置密码' : 'Reset Password'}
+                  </button>
+                </>
+              )}
+              <div className="text-center text-xs text-[var(--text-muted)]">
+                <button
+                  type="button"
+                  onClick={() => navigate(returnTo ? `#/login?return_to=${encodeURIComponent(returnTo)}` : '#/login')}
+                  className="text-cyan-400 hover:underline cursor-pointer"
+                >
+                  {zh ? '返回登录' : 'Back to Sign In'}
+                </button>
+              </div>
+            </form>
+          ) : route.view === 'register' ? (
             <form onSubmit={handleRegister} className="orbital-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
               <div className="flex items-center justify-between">
                 <h1 className="font-display font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
@@ -372,6 +521,26 @@ export function App() {
                     className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
                     required
                   />
+                  {config.email_enabled && config.require_email_verify && (
+                    <div className="flex gap-2">
+                      <input
+                        value={regCode}
+                        onChange={(e) => setRegCode(e.target.value)}
+                        placeholder={zh ? '6 位邮箱验证码' : '6-digit email code'}
+                        maxLength={6}
+                        className="flex-1 h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-mono-num text-sm"
+                        required
+                      />
+                      <button
+                        type="button"
+                        disabled={sendingCode || regCooldown > 0 || !regEmail.trim()}
+                        onClick={() => sendVerifyCode(regEmail, 'register')}
+                        className="px-3.5 h-10 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 disabled:opacity-50 text-xs font-medium text-cyan-300 whitespace-nowrap cursor-pointer"
+                      >
+                        {regCooldown > 0 ? `${regCooldown}s` : zh ? '发送验证码' : 'Send Code'}
+                      </button>
+                    </div>
+                  )}
                   <input
                     value={regDisplay}
                     onChange={(e) => setRegDisplay(e.target.value)}
@@ -449,18 +618,27 @@ export function App() {
               >
                 {zh ? '登录' : 'Sign In'}
               </button>
-              {config.registration_mode !== 'closed' && (
-                <div className="text-center text-xs text-[var(--text-muted)]">
-                  {zh ? '还没有账号？' : "Don't have an account?"}{' '}
-                  <button
-                    type="button"
-                    onClick={() => navigate(returnTo ? `#/register?return_to=${encodeURIComponent(returnTo)}` : '#/register')}
-                    className="text-cyan-400 hover:underline cursor-pointer"
-                  >
-                    {zh ? '注册新账号' : 'Register'}
-                  </button>
-                </div>
-              )}
+              <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                <button
+                  type="button"
+                  onClick={() => navigate('#/reset')}
+                  className="text-[var(--text-secondary)] hover:text-cyan-400 hover:underline cursor-pointer"
+                >
+                  {zh ? '忘记密码？' : 'Forgot password?'}
+                </button>
+                {config.registration_mode !== 'closed' && (
+                  <span>
+                    {zh ? '没有账号？' : 'No account?'}{' '}
+                    <button
+                      type="button"
+                      onClick={() => navigate(returnTo ? `#/register?return_to=${encodeURIComponent(returnTo)}` : '#/register')}
+                      className="text-cyan-400 hover:underline cursor-pointer"
+                    >
+                      {zh ? '注册新账号' : 'Register'}
+                    </button>
+                  </span>
+                )}
+              </div>
             </form>
           )
         ) : route.view === 'admin' && user.role === 'admin' && overview ? (
@@ -504,6 +682,99 @@ export function App() {
                     <div className="text-[11px] opacity-75 mt-0.5">{desc}</div>
                   </button>
                 ))}
+              </div>
+
+              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-4 h-4 text-cyan-400" />
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      {zh ? 'Resend 邮件验证与测试' : 'Resend Email Verification'}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-mono-num border ${
+                        overview.config.email_enabled
+                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                          : 'bg-slate-500/15 border-slate-500/30 text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {overview.config.email_enabled ? (zh ? '已启用' : 'Enabled') : zh ? '未配置' : 'Not configured'}
+                    </span>
+                  </div>
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-[var(--text-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(overview.config.require_email_verify)}
+                      onChange={async (e) => {
+                        const res = await fetch('./api/admin/settings', {
+                          method: 'PUT',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ require_email_verify: e.target.checked }),
+                        });
+                        if (res.ok) {
+                          const cfg = (await res.json()) as AuthConfig;
+                          setConfig(cfg);
+                          refreshAdmin();
+                          showNotice(
+                            cfg.require_email_verify
+                              ? zh
+                                ? '已开启注册邮箱验证码校验'
+                                : 'Email verification enabled for registration'
+                              : zh
+                              ? '已关闭注册邮箱验证码校验'
+                              : 'Email verification disabled for registration'
+                          );
+                        }
+                      }}
+                      className="rounded border-[var(--border-subtle)] accent-cyan-400"
+                    />
+                    <span>{zh ? '注册时强制邮箱验证码校验' : 'Require email code on registration'}</span>
+                  </label>
+                </div>
+
+                {overview.config.email_enabled && (
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <input
+                      type="email"
+                      value={testEmailTo}
+                      onChange={(e) => setTestEmailTo(e.target.value)}
+                      placeholder={user.email || 'hi@1x2y.uk'}
+                      className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] flex-1 min-w-[200px] font-mono-num"
+                    />
+                    <button
+                      type="button"
+                      disabled={sendingTestEmail}
+                      onClick={async () => {
+                        setErr('');
+                        setSendingTestEmail(true);
+                        try {
+                          const target = testEmailTo.trim() || user.email;
+                          const res = await fetch('./api/admin/test-email', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ to_email: target }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok) {
+                            setErr(data.error || (zh ? '测试邮件发送失败' : 'Failed to send test email'));
+                            return;
+                          }
+                          showNotice(
+                            zh
+                              ? `测试邮件已发送至 ${data.to} (ID: ${data.id || '-'})`
+                              : `Test email sent to ${data.to} (${data.id || '-'})`
+                          );
+                        } finally {
+                          setSendingTestEmail(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-300 font-semibold disabled:opacity-50 cursor-pointer"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      {sendingTestEmail ? (zh ? '发送中...' : 'Sending...') : zh ? '发送 Resend 测试邮件' : 'Send Test Email'}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 

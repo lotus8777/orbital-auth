@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlparse
 
 from server.config import Settings, load_settings
 from server.db import AuthDB, SESSION_TTL_SEC
+from server.mailer import build_code_email, build_test_email, send_resend_email
 
 
 def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]:
@@ -150,7 +151,10 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
             qs = parse_qs(parsed.query)
 
             if path == "/api/config":
-                self._send_json(HTTPStatus.OK, db.get_config())
+                self._send_json(
+                    HTTPStatus.OK,
+                    db.get_config(email_enabled=bool(settings.resend_api_key)),
+                )
                 return
 
             if path == "/api/me":
@@ -212,7 +216,10 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
             if path == "/api/admin/overview":
                 if not self._require_admin():
                     return
-                self._send_json(HTTPStatus.OK, db.get_admin_overview())
+                self._send_json(
+                    HTTPStatus.OK,
+                    db.get_admin_overview(email_enabled=bool(settings.resend_api_key)),
+                )
                 return
 
             self._serve_static(path)
@@ -221,6 +228,41 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
             parsed = urlparse(self.path)
             path = parsed.path
             ip = self._client_ip()
+
+            if path == "/api/email/send-code":
+                if not settings.resend_api_key:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "服务端未配置邮件发送服务"})
+                    return
+                try:
+                    body = self._read_json()
+                    email = str(body.get("email") or "").strip().lower()
+                    purpose = str(body.get("purpose") or "register").strip()
+                    code = db.issue_email_code(email=email, purpose=purpose)
+                    cfg = db.get_config(email_enabled=True)
+                    subject, html_body, text_body = build_code_email(
+                        site_title=cfg["site_title"],
+                        purpose=purpose,
+                        code=code,
+                    )
+                    send_resend_email(
+                        api_key=settings.resend_api_key,
+                        mail_from=settings.mail_from,
+                        to_email=email,
+                        subject=subject,
+                        html_body=html_body,
+                        text_body=text_body,
+                    )
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
+                    return
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                except RuntimeError as exc:
+                    self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+                    return
+                self._send_json(HTTPStatus.OK, {"ok": True, "expires_in": 600})
+                return
 
             if path == "/api/register":
                 try:
@@ -232,6 +274,8 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                         display_name=str(body.get("display_name") or ""),
                         invite_code=str(body.get("invite_code") or ""),
                         ip=ip,
+                        email_code=str(body.get("email_code") or ""),
+                        enforce_email_verify=bool(settings.resend_api_key),
                     )
                     auth_res = db.authenticate(
                         user["username"],
@@ -375,6 +419,60 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                 self._send_json(HTTPStatus.OK, c)
                 return
 
+            if path == "/api/password/reset":
+                try:
+                    body = self._read_json()
+                    user = db.reset_password_with_code(
+                        email=str(body.get("email") or ""),
+                        code=str(body.get("code") or ""),
+                        new_password=str(body.get("new_password") or ""),
+                        ip=ip,
+                    )
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
+                    return
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                self._send_json(HTTPStatus.OK, {"ok": True, "username": user["username"]})
+                return
+
+            if path == "/api/admin/test-email":
+                admin = self._require_admin()
+                if not admin:
+                    return
+                if not settings.resend_api_key:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "RESEND_API_KEY 未配置"})
+                    return
+                try:
+                    body = self._read_json()
+                    to_email = str(body.get("to_email") or admin["email"] or "").strip()
+                    if "@" not in to_email:
+                        raise ValueError("请输入有效的收件邮箱地址")
+                    cfg = db.get_config(email_enabled=True)
+                    subject, html_body, text_body = build_test_email(
+                        site_title=cfg["site_title"],
+                        issuer=settings.issuer,
+                        to_email=to_email,
+                        actor=admin["username"],
+                    )
+                    res = send_resend_email(
+                        api_key=settings.resend_api_key,
+                        mail_from=settings.mail_from,
+                        to_email=to_email,
+                        subject=subject,
+                        html_body=html_body,
+                        text_body=text_body,
+                    )
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+                except RuntimeError as exc:
+                    self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+                    return
+                self._send_json(HTTPStatus.OK, {"ok": True, "id": res.get("id", ""), "to": to_email})
+                return
+
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
         def do_PUT(self) -> None:
@@ -425,7 +523,12 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                     return
                 try:
                     body = self._read_json()
-                    cfg = db.update_settings(admin["username"], body, ip=ip)
+                    cfg = db.update_settings(
+                        admin["username"],
+                        body,
+                        ip=ip,
+                        email_enabled=bool(settings.resend_api_key),
+                    )
                 except ValueError as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                     return

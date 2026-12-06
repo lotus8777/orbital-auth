@@ -73,6 +73,7 @@ class AuthDB:
                     password_hash TEXT NOT NULL,
                     role TEXT DEFAULT 'user',
                     status TEXT DEFAULT 'active',
+                    email_verified INTEGER DEFAULT 0,
                     created_at REAL DEFAULT 0,
                     last_login_at REAL DEFAULT 0
                 );
@@ -131,12 +132,30 @@ class AuthDB:
                     detail TEXT DEFAULT '',
                     ip TEXT DEFAULT ''
                 );
+
+                CREATE TABLE IF NOT EXISTS email_codes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    email TEXT NOT NULL COLLATE NOCASE,
+                    purpose TEXT NOT NULL,
+                    code_hash TEXT NOT NULL,
+                    expires_at REAL NOT NULL,
+                    used INTEGER DEFAULT 0,
+                    created_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_email_codes_lookup
+                    ON email_codes(email, purpose, created_at);
                 """
             )
+            user_cols = {
+                r["name"] for r in self._conn.execute("PRAGMA table_info(users)").fetchall()
+            }
+            if "email_verified" not in user_cols:
+                self._conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0")
             defaults = {
                 "site_title": site_title,
                 "site_subtitle": site_subtitle,
                 "registration_mode": "invite",
+                "require_email_verify": "1",
             }
             for k, v in defaults.items():
                 self._conn.execute(
@@ -198,11 +217,12 @@ class AuthDB:
             "display_name": row["display_name"] or row["username"],
             "role": row["role"],
             "status": row["status"],
+            "email_verified": bool(row["email_verified"]) if "email_verified" in row.keys() else False,
             "created_at": row["created_at"],
             "last_login_at": row["last_login_at"],
         }
 
-    def get_config(self) -> dict[str, Any]:
+    def get_config(self, email_enabled: bool = False) -> dict[str, Any]:
         with self._lock:
             rows = self._conn.execute("SELECT key, value FROM settings").fetchall()
             cfg = {r["key"]: r["value"] for r in rows}
@@ -210,9 +230,17 @@ class AuthDB:
                 "site_title": cfg.get("site_title", "1x2y ID"),
                 "site_subtitle": cfg.get("site_subtitle", "Unified Identity & SSO Hub"),
                 "registration_mode": cfg.get("registration_mode", "invite"),
+                "require_email_verify": cfg.get("require_email_verify", "1") == "1",
+                "email_enabled": bool(email_enabled),
             }
 
-    def update_settings(self, actor: str, payload: dict[str, Any], ip: str = "") -> dict[str, Any]:
+    def update_settings(
+        self,
+        actor: str,
+        payload: dict[str, Any],
+        ip: str = "",
+        email_enabled: bool = False,
+    ) -> dict[str, Any]:
         with self._lock:
             mode = payload.get("registration_mode")
             if mode in ("open", "invite", "closed"):
@@ -221,6 +249,13 @@ class AuthDB:
                     (mode,),
                 )
                 self._audit(actor, "update_registration_mode", mode, ip)
+            if "require_email_verify" in payload:
+                flag = "1" if bool(payload["require_email_verify"]) else "0"
+                self._conn.execute(
+                    "INSERT OR REPLACE INTO settings (key, value) VALUES ('require_email_verify', ?)",
+                    (flag,),
+                )
+                self._audit(actor, "update_email_verify", flag, ip)
             for key in ("site_title", "site_subtitle"):
                 if key in payload and isinstance(payload[key], str) and payload[key].strip():
                     self._conn.execute(
@@ -228,7 +263,86 @@ class AuthDB:
                         (key, payload[key].strip()),
                     )
             self._conn.commit()
-        return self.get_config()
+        return self.get_config(email_enabled=email_enabled)
+
+    def issue_email_code(
+        self,
+        email: str,
+        purpose: str,
+        ttl_sec: int = 600,
+        cooldown_sec: int = 60,
+    ) -> str:
+        email = email.strip().lower()
+        if not EMAIL_RE.match(email):
+            raise ValueError("请输入有效的邮箱地址")
+        if purpose not in ("register", "reset"):
+            raise ValueError("不支持的验证码类型")
+
+        now = time.time()
+        with self._lock:
+            if purpose == "register":
+                mode = self.get_config()["registration_mode"]
+                if mode == "closed":
+                    raise PermissionError("当前已关闭新用户注册")
+                dup = self._conn.execute(
+                    "SELECT id FROM users WHERE email = ?",
+                    (email,),
+                ).fetchone()
+                if dup:
+                    raise ValueError("该邮箱已注册")
+            else:
+                user = self._conn.execute(
+                    "SELECT id, status FROM users WHERE email = ?",
+                    (email,),
+                ).fetchone()
+                if not user:
+                    raise ValueError("该邮箱未注册任何账号")
+                if user["status"] != "active":
+                    raise PermissionError("账号已被禁用")
+
+            recent = self._conn.execute(
+                """
+                SELECT created_at FROM email_codes
+                WHERE email = ? AND purpose = ? AND created_at > ?
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (email, purpose, now - cooldown_sec),
+            ).fetchone()
+            if recent:
+                wait_sec = max(1, int(cooldown_sec - (now - float(recent["created_at"]))))
+                raise ValueError(f"发送过于频繁，请 {wait_sec} 秒后再试")
+
+            code = f"{secrets.randbelow(1000000):06d}"
+            self._conn.execute(
+                "UPDATE email_codes SET used = 1 WHERE email = ? AND purpose = ? AND used = 0",
+                (email, purpose),
+            )
+            self._conn.execute(
+                """
+                INSERT INTO email_codes (email, purpose, code_hash, expires_at, used, created_at)
+                VALUES (?, ?, ?, ?, 0, ?)
+                """,
+                (email, purpose, _sha256(f"{email}:{purpose}:{code}"), now + ttl_sec, now),
+            )
+            self._conn.commit()
+            return code
+
+    def _consume_email_code_locked(self, email: str, purpose: str, code: str, now: float) -> None:
+        cleaned = code.strip()
+        if len(cleaned) != 6 or not cleaned.isdigit():
+            raise ValueError("请输入 6 位数字邮箱验证码")
+        code_hash = _sha256(f"{email}:{purpose}:{cleaned}")
+        row = self._conn.execute(
+            """
+            SELECT id, expires_at FROM email_codes
+            WHERE email = ? AND purpose = ? AND code_hash = ? AND used = 0
+            ORDER BY id DESC LIMIT 1
+            """,
+            (email, purpose, code_hash),
+        ).fetchone()
+        if not row or float(row["expires_at"]) < now:
+            raise ValueError("邮箱验证码无效或已过期")
+        self._conn.execute("UPDATE email_codes SET used = 1 WHERE id = ?", (row["id"],))
 
     def register_user(
         self,
@@ -238,6 +352,8 @@ class AuthDB:
         display_name: str = "",
         invite_code: str = "",
         ip: str = "",
+        email_code: str = "",
+        enforce_email_verify: bool = False,
     ) -> dict[str, Any]:
         username = username.strip()
         email = email.strip().lower()
@@ -253,7 +369,8 @@ class AuthDB:
 
         now = time.time()
         with self._lock:
-            mode = self.get_config()["registration_mode"]
+            cfg = self.get_config()
+            mode = cfg["registration_mode"]
             if mode == "closed":
                 raise PermissionError("Registration is currently closed")
 
@@ -278,6 +395,10 @@ class AuthDB:
             if dup:
                 raise ValueError("Username or email already exists")
 
+            require_verify = bool(enforce_email_verify and cfg.get("require_email_verify"))
+            if require_verify:
+                self._consume_email_code_locked(email, "register", email_code, now)
+
             if mode == "invite":
                 self._conn.execute(
                     "UPDATE invites SET uses = uses + 1 WHERE code = ?",
@@ -286,16 +407,51 @@ class AuthDB:
 
             cur = self._conn.execute(
                 """
-                INSERT INTO users (username, email, display_name, password_hash, role, status, created_at)
-                VALUES (?, ?, ?, ?, 'user', 'active', ?)
+                INSERT INTO users (username, email, display_name, password_hash, role, status, email_verified, created_at)
+                VALUES (?, ?, ?, ?, 'user', 'active', ?, ?)
                 """,
-                (username, email, display_name, hash_password(password), now),
+                (username, email, display_name, hash_password(password), 1 if require_verify else 0, now),
             )
             uid = cur.lastrowid
             self._audit(username, "register", f"mode={mode} invite={invite_code or '-'}", ip)
             self._conn.commit()
             row = self._conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
             return self._user_dto(row)
+
+    def reset_password_with_code(
+        self,
+        email: str,
+        code: str,
+        new_password: str,
+        ip: str = "",
+    ) -> dict[str, Any]:
+        email = email.strip().lower()
+        if not EMAIL_RE.match(email):
+            raise ValueError("请输入有效的邮箱地址")
+        if len(new_password) < 6 or len(new_password) > 128:
+            raise ValueError("新密码长度需在 6 到 128 位之间")
+
+        now = time.time()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM users WHERE email = ?",
+                (email,),
+            ).fetchone()
+            if not row:
+                raise ValueError("该邮箱未注册任何账号")
+            if row["status"] != "active":
+                raise PermissionError("账号已被禁用")
+
+            self._consume_email_code_locked(email, "reset", code, now)
+            self._conn.execute(
+                "UPDATE users SET password_hash = ?, email_verified = 1 WHERE id = ?",
+                (hash_password(new_password), row["id"]),
+            )
+            self._conn.execute("DELETE FROM sessions WHERE user_id = ?", (row["id"],))
+            self._audit(row["username"], "reset_password", "via=email_code", ip)
+            self._conn.commit()
+            updated = self._conn.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
+            return self._user_dto(updated)
 
     def authenticate(
         self,
@@ -611,9 +767,9 @@ class AuthDB:
             ).fetchone()
             return self._user_dto(row) if row else None
 
-    def get_admin_overview(self) -> dict[str, Any]:
+    def get_admin_overview(self, email_enabled: bool = False) -> dict[str, Any]:
         with self._lock:
-            cfg = self.get_config()
+            cfg = self.get_config(email_enabled=email_enabled)
             users = [
                 self._user_dto(r)
                 for r in self._conn.execute("SELECT * FROM users ORDER BY id ASC").fetchall()

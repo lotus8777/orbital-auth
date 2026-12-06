@@ -107,6 +107,8 @@ class Settings:
     admin_password: str
     site_title: str
     site_subtitle: str
+    resend_api_key: str = ""
+    mail_from: str = "1x2y ID <noreply@1x2y.uk>"
     generated_pw_notice: bool = False
 
 
@@ -144,6 +146,11 @@ def load_settings() -> Settings:
         os.environ.get("SITE_SUBTITLE", "Unified Identity & SSO Hub").strip()
         or "Unified Identity & SSO Hub"
     )
+    resend_api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    mail_from = (
+        os.environ.get("MAIL_FROM", "1x2y ID <noreply@1x2y.uk>").strip()
+        or "1x2y ID <noreply@1x2y.uk>"
+    )
 
     return Settings(
         host=host,
@@ -159,5 +166,7 @@ def load_settings() -> Settings:
         admin_password=admin_password,
         site_title=site_title,
         site_subtitle=site_subtitle,
+        resend_api_key=resend_api_key,
+        mail_from=mail_from,
         generated_pw_notice=gen_pw,
     )
