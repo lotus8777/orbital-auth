@@ -193,10 +193,10 @@ export function App() {
   }, [refreshMe]);
 
   useEffect(() => {
-    if (route.view === 'admin' && user?.role === 'admin') {
+    if (user?.role === 'admin') {
       refreshAdmin();
     }
-  }, [route.view, user, refreshAdmin]);
+  }, [user, refreshAdmin]);
 
   useEffect(() => {
     if (route.view === 'authorize') {
@@ -1128,219 +1128,244 @@ export function App() {
         </>
       ) : (
         <>
-          {/* Frosted Glass Console Header */}
-          <header className="panel-header">
+          {/* Google Account Material 3 Topbar */}
+          <header className="g-topbar">
             <a
               href="#/"
               onClick={(e) => {
                 e.preventDefault();
                 navigate('#/');
               }}
-              className="logo-pill"
+              className="g-brand"
             >
-              <span className="logo-icon-box">
+              <span className="g-brand-dot">
                 <i className="bi bi-shield-lock-fill" />
               </span>
               <span>{config.site_title}</span>
-              <span className="badge-soft badge-soft-muted d-none d-lg-inline-flex">{config.site_subtitle}</span>
             </a>
 
-            {user ? (
-              <nav className="panel-links panel-links-header justify-self-center">
-                <button
-                  type="button"
-                  onClick={() => navigate('#/')}
-                  className={`panel-link ${route.view === 'hub' ? 'active' : ''}`}
-                >
-                  <i className="bi bi-person-badge" />
-                  <span>{zh ? '用户中心' : 'Hub'}</span>
-                </button>
-                {user?.role === 'admin' && (
-                  <button
-                    type="button"
-                    onClick={() => navigate('#/admin')}
-                    className={`panel-link ${route.view === 'admin' ? 'active' : ''}`}
-                  >
-                    <i className="bi bi-sliders" />
-                    <span>{zh ? '管理后台' : 'Admin'}</span>
-                  </button>
-                )}
-              </nav>
-            ) : (
-              <div />
-            )}
-
-            <div className="header-actions">
-              {user && (
-                <span className="user-chip d-none d-md-inline-flex font-mono-num">
-                  <i className="bi bi-person-circle text-primary" />
-                  <span>@{user.username}</span>
-                </span>
-              )}
+            <div className="g-topbar-actions">
               <button
                 type="button"
                 onClick={() => setLang(zh ? 'en' : 'zh')}
-                className="circle-btn"
+                className="g-icon-btn g-icon-btn-text"
                 title={zh ? 'Switch Language' : '切换语言'}
               >
+                <i className="bi bi-translate me-1" />
                 <span>{zh ? 'EN' : '中'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setDark(!dark)}
-                className="circle-btn"
+                className="g-icon-btn"
                 title={dark ? (zh ? '切换浅色模式' : 'Light Mode') : zh ? '切换深色模式' : 'Dark Mode'}
               >
-                <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill text-primary'}`} />
+                <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill'}`} />
               </button>
               {user && (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="circle-btn circle-btn-danger"
-                  title={zh ? '退出登录' : 'Sign Out'}
-                >
-                  <i className="bi bi-box-arrow-right" />
-                </button>
+                <>
+                  <span
+                    className="g-avatar-sm ms-1"
+                    title={`${user.display_name} (@${user.username})`}
+                  >
+                    {(user.display_name || user.username).slice(0, 1).toUpperCase()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="g-icon-btn"
+                    title={zh ? '退出登录' : 'Sign Out'}
+                  >
+                    <i className="bi bi-box-arrow-right" />
+                  </button>
+                </>
               )}
             </div>
           </header>
 
-          {/* Main Content */}
-          <main className="container py-4 flex-grow-1" style={{ maxWidth: '1240px' }}>
-            {notice && (
-              <div className="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
-                <i className="bi bi-check-circle-fill" />
-                <span>{notice}</span>
-                <button type="button" className="btn-close" aria-label="Close" onClick={() => setNotice('')} />
-              </div>
-            )}
-            {err && (
-              <div className="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
-                <i className="bi bi-exclamation-triangle-fill" />
-                <span>{err}</span>
-                <button type="button" className="btn-close" aria-label="Close" onClick={() => setErr('')} />
-              </div>
-            )}
+          {/* Google Account 2-Column Shell */}
+          <div className="g-shell flex-grow-1">
+            <aside className="g-sidebar">
+              <button
+                type="button"
+                onClick={() => navigate('#/')}
+                className={`g-nav-item ${route.view === 'hub' ? 'active' : ''}`}
+              >
+                <span className="g-nav-item-main">
+                  <i className="bi bi-person-circle" />
+                  <span>{zh ? '个人信息' : 'Personal info'}</span>
+                </span>
+              </button>
 
-            {loading ? (
-              <div className="text-center py-5 text-body-secondary">
-                <div className="spinner-border spinner-border-sm me-2" role="status" />
-                <span>{zh ? '加载中...' : 'Loading...'}</span>
-              </div>
-            ) : route.view === 'admin' && user?.role === 'admin' ? (
-          <div className="vstack gap-3">
-            {/* Clickable KPI Strip */}
-            <div className="kpi-grid">
-              <button
-                type="button"
-                onClick={() => setAdminTab('users')}
-                className="kpi-card kpi-card-clickable"
-              >
-                <div className="kpi-title">
-                  <span>{zh ? '注册用户总数' : 'Total Users'}</span>
-                  <i className="bi bi-people text-primary" />
-                </div>
-                <div className="kpi-val font-mono-num">{overview?.users.length ?? '—'}</div>
-                <div className="kpi-sub">{zh ? '点击管理账号权限与状态' : 'Click to manage accounts'}</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAdminTab('invites')}
-                className="kpi-card kpi-card-clickable kpi-ok"
-              >
-                <div className="kpi-title">
-                  <span>{zh ? '邀请码数量' : 'Invite Codes'}</span>
-                  <i className="bi bi-ticket-perforated text-success" />
-                </div>
-                <div className="kpi-val font-mono-num">{overview?.invites.length ?? '—'}</div>
-                <div className="kpi-sub">{zh ? '控制外部注册入口' : 'Registration invite tokens'}</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAdminTab('clients')}
-                className="kpi-card kpi-card-clickable kpi-info"
-              >
-                <div className="kpi-title">
-                  <span>{zh ? 'OAuth 接入应用' : 'OAuth Clients'}</span>
-                  <i className="bi bi-app-indicator text-info" />
-                </div>
-                <div className="kpi-val font-mono-num">{overview?.clients.length ?? '—'}</div>
-                <div className="kpi-sub">{zh ? '统一身份认证应用列表' : 'OIDC / OAuth2 integrations'}</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAdminTab('settings')}
-                className={`kpi-card kpi-card-clickable ${overview?.config.email_enabled ? 'kpi-ok' : 'kpi-warn'}`}
-              >
-                <div className="kpi-title">
-                  <span>{zh ? 'Resend 邮件服务' : 'Resend Mailer'}</span>
-                  <i className="bi bi-envelope-check text-warning" />
-                </div>
-                <div className="kpi-val">
-                  {overview ? (overview.config.email_enabled ? (zh ? '已启用' : 'Active') : zh ? '未配置' : 'Off') : '—'}
-                </div>
-                <div className="kpi-sub">
-                  {overview?.config.require_email_verify
-                    ? zh
-                      ? '注册强制邮箱验证'
-                      : 'Email verify required'
-                    : zh
-                    ? '未开启注册邮箱校验'
-                    : 'Verify optional'}
-                </div>
-              </button>
-            </div>
+              {user?.role === 'admin' && (
+                <>
+                  <div className="g-sidebar-label">{zh ? '管理控制台' : 'Admin Console'}</div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminTab('settings');
+                      navigate('#/admin?tab=settings');
+                    }}
+                    className={`g-nav-item ${route.view === 'admin' && adminTab === 'settings' ? 'active' : ''}`}
+                  >
+                    <span className="g-nav-item-main">
+                      <i className="bi bi-sliders" />
+                      <span>{zh ? '全局配置' : 'Settings'}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminTab('users');
+                      navigate('#/admin?tab=users');
+                    }}
+                    className={`g-nav-item ${route.view === 'admin' && adminTab === 'users' ? 'active' : ''}`}
+                  >
+                    <span className="g-nav-item-main">
+                      <i className="bi bi-people" />
+                      <span>{zh ? '用户管理' : 'Users'}</span>
+                    </span>
+                    <span className="g-nav-count">{overview?.users.length ?? 0}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminTab('invites');
+                      navigate('#/admin?tab=invites');
+                    }}
+                    className={`g-nav-item ${route.view === 'admin' && adminTab === 'invites' ? 'active' : ''}`}
+                  >
+                    <span className="g-nav-item-main">
+                      <i className="bi bi-ticket-perforated" />
+                      <span>{zh ? '邀请码' : 'Invites'}</span>
+                    </span>
+                    <span className="g-nav-count">{overview?.invites.length ?? 0}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminTab('clients');
+                      navigate('#/admin?tab=clients');
+                    }}
+                    className={`g-nav-item ${route.view === 'admin' && adminTab === 'clients' ? 'active' : ''}`}
+                  >
+                    <span className="g-nav-item-main">
+                      <i className="bi bi-app-indicator" />
+                      <span>{zh ? 'OAuth 应用' : 'OAuth Clients'}</span>
+                    </span>
+                    <span className="g-nav-count">{overview?.clients.length ?? 0}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminTab('logs');
+                      navigate('#/admin?tab=logs');
+                    }}
+                    className={`g-nav-item ${route.view === 'admin' && adminTab === 'logs' ? 'active' : ''}`}
+                  >
+                    <span className="g-nav-item-main">
+                      <i className="bi bi-journal-text" />
+                      <span>{zh ? '审计日志' : 'Audit Logs'}</span>
+                    </span>
+                    <span className="g-nav-count">{overview?.audit_logs.length ?? 0}</span>
+                  </button>
+                </>
+              )}
+            </aside>
 
-            {/* Pill Navigation Bar */}
-            <div>
-              <div className="panel-links">
-                <button
-                  type="button"
-                  onClick={() => setAdminTab('settings')}
-                  className={`panel-link ${adminTab === 'settings' ? 'active' : ''}`}
-                >
-                  <i className="bi bi-sliders" />
-                  <span>{zh ? '全局配置' : 'Settings'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdminTab('users')}
-                  className={`panel-link ${adminTab === 'users' ? 'active' : ''}`}
-                >
-                  <i className="bi bi-people" />
-                  <span>{zh ? '用户管理' : 'Users'}</span>
-                  <span className="badge-soft badge-soft-muted">{overview?.users.length ?? 0}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdminTab('invites')}
-                  className={`panel-link ${adminTab === 'invites' ? 'active' : ''}`}
-                >
-                  <i className="bi bi-ticket-perforated" />
-                  <span>{zh ? '邀请码' : 'Invites'}</span>
-                  <span className="badge-soft badge-soft-muted">{overview?.invites.length ?? 0}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdminTab('clients')}
-                  className={`panel-link ${adminTab === 'clients' ? 'active' : ''}`}
-                >
-                  <i className="bi bi-app-indicator" />
-                  <span>{zh ? 'OAuth 应用' : 'OAuth Clients'}</span>
-                  <span className="badge-soft badge-soft-muted">{overview?.clients.length ?? 0}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdminTab('logs')}
-                  className={`panel-link ${adminTab === 'logs' ? 'active' : ''}`}
-                >
-                  <i className="bi bi-journal-text" />
-                  <span>{zh ? '审计日志' : 'Audit Logs'}</span>
-                  <span className="badge-soft badge-soft-muted">{overview?.audit_logs.length ?? 0}</span>
-                </button>
-              </div>
-            </div>
+            <main className="g-main">
+              {notice && (
+                <div className="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 rounded-4" role="alert">
+                  <i className="bi bi-check-circle-fill" />
+                  <span>{notice}</span>
+                  <button type="button" className="btn-close" aria-label="Close" onClick={() => setNotice('')} />
+                </div>
+              )}
+              {err && (
+                <div className="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 rounded-4" role="alert">
+                  <i className="bi bi-exclamation-triangle-fill" />
+                  <span>{err}</span>
+                  <button type="button" className="btn-close" aria-label="Close" onClick={() => setErr('')} />
+                </div>
+              )}
+
+              {loading ? (
+                <div className="text-center py-5 text-body-secondary">
+                  <div className="spinner-border spinner-border-sm me-2" role="status" />
+                  <span>{zh ? '加载中...' : 'Loading...'}</span>
+                </div>
+              ) : route.view === 'admin' && user?.role === 'admin' ? (
+                <div className="vstack gap-4">
+                  <div className="g-page-header">
+                    <div>
+                      <h1 className="g-page-title">{zh ? '管理控制台' : 'Admin Console'}</h1>
+                      <div className="g-page-sub">
+                        {zh ? '统一管理身份策略、账号权限、邀请码、接入应用与安全审计' : 'Manage policies, users, invites, OAuth apps, and audit logs'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tonal Material 3 Stat Tiles */}
+                  <div className="g-stat-grid">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminTab('users');
+                        navigate('#/admin?tab=users');
+                      }}
+                      className={`g-stat-tile ${adminTab === 'users' ? 'active' : ''}`}
+                    >
+                      <div className="g-stat-label">
+                        <span>{zh ? '注册用户总数' : 'Total Users'}</span>
+                        <i className="bi bi-people" />
+                      </div>
+                      <div className="g-stat-val font-mono-num">{overview?.users.length ?? '—'}</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminTab('invites');
+                        navigate('#/admin?tab=invites');
+                      }}
+                      className={`g-stat-tile ${adminTab === 'invites' ? 'active' : ''}`}
+                    >
+                      <div className="g-stat-label">
+                        <span>{zh ? '邀请码数量' : 'Invite Codes'}</span>
+                        <i className="bi bi-ticket-perforated" />
+                      </div>
+                      <div className="g-stat-val font-mono-num">{overview?.invites.length ?? '—'}</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminTab('clients');
+                        navigate('#/admin?tab=clients');
+                      }}
+                      className={`g-stat-tile ${adminTab === 'clients' ? 'active' : ''}`}
+                    >
+                      <div className="g-stat-label">
+                        <span>{zh ? 'OAuth 接入应用' : 'OAuth Clients'}</span>
+                        <i className="bi bi-app-indicator" />
+                      </div>
+                      <div className="g-stat-val font-mono-num">{overview?.clients.length ?? '—'}</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminTab('settings');
+                        navigate('#/admin?tab=settings');
+                      }}
+                      className={`g-stat-tile ${adminTab === 'settings' ? 'active' : ''}`}
+                    >
+                      <div className="g-stat-label">
+                        <span>{zh ? 'Resend 邮件服务' : 'Resend Mailer'}</span>
+                        <i className="bi bi-envelope-check" />
+                      </div>
+                      <div className="g-stat-val">
+                        {overview ? (overview.config.email_enabled ? (zh ? '已启用' : 'Active') : zh ? '未配置' : 'Off') : '—'}
+                      </div>
+                    </button>
+                  </div>
 
             {/* Table Content */}
             {!overview ? (
@@ -1761,93 +1786,109 @@ export function App() {
             )}
           </div>
         ) : !user ? null : (
-          /* User Hub — KPI Strip + Tables Only */
-          <div className="vstack gap-4">
-            <div className="kpi-grid">
-              <div className="kpi-card kpi-ok">
-                <div className="kpi-title">
-                  <span>{zh ? 'SSO 会话状态' : 'SSO Session'}</span>
-                  <i className="bi bi-shield-check text-success" />
+          /* Google Account Personal Info Hub — Tables + Modals */
+          <div className="vstack gap-4 mx-auto" style={{ maxWidth: '840px' }}>
+            <section className="g-hero">
+              <div className="g-avatar-ring">
+                <div className="g-avatar-lg">
+                  {(user.display_name || user.username).slice(0, 1).toUpperCase()}
                 </div>
-                <div className="kpi-val">{zh ? '已在线' : 'Active'}</div>
-                <div className="kpi-sub font-mono-num">.1x2y.uk</div>
               </div>
-              <div className="kpi-card">
-                <div className="kpi-title">
-                  <span>{zh ? '账号角色' : 'Account Role'}</span>
-                  <i className="bi bi-person-badge text-primary" />
-                </div>
-                <div className="kpi-val">{user.role.toUpperCase()}</div>
-                <div className="kpi-sub font-mono-num">@{user.username}</div>
+              <h1 className="g-hero-title">
+                {zh ? `欢迎使用，${user.display_name}` : `Welcome, ${user.display_name}`}
+              </h1>
+              <p className="g-hero-sub">
+                {zh
+                  ? '管理你的 1x2y 统一账号基本信息、联系邮箱与安全凭证，点击表格行或操作按钮可在弹窗中修改。'
+                  : 'Manage your basic info, contact email, and security credentials across .1x2y.uk services.'}
+              </p>
+              <div className="d-flex justify-content-center flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={openEditProfileModal}
+                  className="btn btn-primary rounded-pill px-4 d-inline-flex align-items-center gap-2"
+                >
+                  <i className="bi bi-pencil-square" />
+                  <span>{zh ? '编辑资料' : 'Edit Profile'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openChangePasswordModal}
+                  className="btn btn-outline-primary rounded-pill px-4 d-inline-flex align-items-center gap-2"
+                >
+                  <i className="bi bi-key" />
+                  <span>{zh ? '修改密码' : 'Change Password'}</span>
+                </button>
               </div>
-              <div className={`kpi-card ${user.email_verified ? 'kpi-ok' : 'kpi-warn'}`}>
-                <div className="kpi-title">
-                  <span>{zh ? '邮箱验证状态' : 'Email Status'}</span>
-                  <i className="bi bi-envelope-check text-warning" />
-                </div>
-                <div className="kpi-val">{user.email_verified ? (zh ? '已验证' : 'Verified') : zh ? '未验证' : 'Unverified'}</div>
-                <div className="kpi-sub text-truncate font-mono-num">{user.email}</div>
-              </div>
-              <div className={`kpi-card ${user.status === 'active' ? 'kpi-info' : 'kpi-warn'}`}>
-                <div className="kpi-title">
-                  <span>{zh ? '账号状态' : 'Account Status'}</span>
-                  <i className="bi bi-person-check text-info" />
-                </div>
-                <div className="kpi-val">{user.status.toUpperCase()}</div>
-                <div className="kpi-sub font-mono-num">{formatTs(user.last_login_at, zh ? '首次登录' : 'Active')}</div>
-              </div>
-            </div>
+            </section>
 
+            {/* Card 1: Basic Info Table */}
             <div className="card">
               <div className="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div>
-                  <div className="fw-semibold d-flex align-items-center gap-2">
+                  <div className="fw-semibold fs-6 d-flex align-items-center gap-2">
                     <i className="bi bi-person-vcard text-primary" />
-                    <span>{zh ? '账号信息' : 'Account Details'}</span>
+                    <span>{zh ? '基本信息' : 'Basic info'}</span>
                   </div>
                   <div className="impact-note">
-                    <i className="bi bi-info-circle" />
-                    <span>{zh ? '点击右侧按钮在弹窗中修改昵称、邮箱或登录密码' : 'Update display name, email, or password via modals'}</span>
+                    <span>{zh ? '你在 1x2y 生态服务中显示的基础身份档案' : 'Identity attributes visible across 1x2y services'}</span>
                   </div>
-                </div>
-                <div className="d-flex gap-2">
-                  <button
-                    type="button"
-                    onClick={openEditProfileModal}
-                    className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
-                  >
-                    <i className="bi bi-pencil-square" />
-                    <span>{zh ? '编辑资料' : 'Edit Profile'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openChangePasswordModal}
-                    className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
-                  >
-                    <i className="bi bi-key" />
-                    <span>{zh ? '修改密码' : 'Change Password'}</span>
-                  </button>
                 </div>
               </div>
               <div className="table-responsive">
                 <table className="table table-hover align-middle">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '240px' }}>{zh ? '字段' : 'Field'}</th>
-                      <th>{zh ? '内容' : 'Value'}</th>
-                    </tr>
-                  </thead>
                   <tbody>
                     <tr>
-                      <td className="text-body-secondary">{zh ? '用户名' : 'Username'}</td>
+                      <td className="text-body-secondary" style={{ width: '220px' }}>{zh ? '用户名' : 'Username'}</td>
                       <td className="font-mono-num fw-semibold">@{user.username}</td>
+                      <td className="text-end text-body-secondary small" style={{ width: '48px' }} />
+                    </tr>
+                    <tr className="g-row-clickable" onClick={openEditProfileModal}>
+                      <td className="text-body-secondary">{zh ? '显示昵称' : 'Display name'}</td>
+                      <td className="fw-medium">{user.display_name}</td>
+                      <td className="text-end text-body-secondary">
+                        <i className="bi bi-chevron-right" />
+                      </td>
                     </tr>
                     <tr>
-                      <td className="text-body-secondary">{zh ? '显示昵称' : 'Display Name'}</td>
-                      <td>{user.display_name}</td>
+                      <td className="text-body-secondary">{zh ? '角色权限' : 'Role'}</td>
+                      <td>
+                        <span className={`badge-soft ${user.role === 'admin' ? 'badge-soft-accent' : 'badge-soft-muted'}`}>
+                          {user.role.toUpperCase()}
+                        </span>
+                      </td>
+                      <td className="text-end" />
                     </tr>
                     <tr>
-                      <td className="text-body-secondary">{zh ? '电子邮箱' : 'Email'}</td>
+                      <td className="text-body-secondary">{zh ? '账号状态' : 'Account status'}</td>
+                      <td>
+                        <span className={`badge-soft ${user.status === 'active' ? 'badge-soft-ok' : 'badge-soft-err'}`}>
+                          {user.status.toUpperCase()}
+                        </span>
+                      </td>
+                      <td className="text-end" />
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Card 2: Contact & Security Table */}
+            <div className="card">
+              <div className="card-header">
+                <div className="fw-semibold fs-6 d-flex align-items-center gap-2">
+                  <i className="bi bi-shield-check text-primary" />
+                  <span>{zh ? '联系信息与安全' : 'Contact info & security'}</span>
+                </div>
+                <div className="impact-note">
+                  <span>{zh ? '用于登录验证、密码找回与跨站点统一会话' : 'Used for login verification, password reset, and SSO session'}</span>
+                </div>
+              </div>
+              <div className="table-responsive">
+                <table className="table table-hover align-middle">
+                  <tbody>
+                    <tr className="g-row-clickable" onClick={openEditProfileModal}>
+                      <td className="text-body-secondary" style={{ width: '220px' }}>{zh ? '电子邮箱' : 'Email'}</td>
                       <td className="font-mono-num">
                         <span className="me-2">{user.email}</span>
                         {user.email_verified ? (
@@ -1859,26 +1900,34 @@ export function App() {
                           <span className="badge-soft badge-soft-muted">{zh ? '未验证' : 'Unverified'}</span>
                         )}
                       </td>
+                      <td className="text-end text-body-secondary" style={{ width: '48px' }}>
+                        <i className="bi bi-chevron-right" />
+                      </td>
                     </tr>
-                    <tr>
-                      <td className="text-body-secondary">{zh ? '角色权限' : 'Role'}</td>
+                    <tr className="g-row-clickable" onClick={openChangePasswordModal}>
+                      <td className="text-body-secondary">{zh ? '登录密码' : 'Password'}</td>
                       <td>
-                        <span className={`badge-soft ${user.role === 'admin' ? 'badge-soft-accent' : 'badge-soft-muted'}`}>
-                          {user.role.toUpperCase()}
-                        </span>
+                        <span className="font-mono-num me-2">••••••••••••</span>
+                        <span className="text-body-secondary small">{zh ? '点击修改密码' : 'Click to update'}</span>
+                      </td>
+                      <td className="text-end text-body-secondary">
+                        <i className="bi bi-chevron-right" />
                       </td>
                     </tr>
                     <tr>
-                      <td className="text-body-secondary">{zh ? '账号状态' : 'Status'}</td>
+                      <td className="text-body-secondary">{zh ? '统一登录态' : 'SSO Scope'}</td>
                       <td>
-                        <span className={`badge-soft ${user.status === 'active' ? 'badge-soft-ok' : 'badge-soft-err'}`}>
-                          {user.status.toUpperCase()}
+                        <span className="badge-soft badge-soft-ok font-mono-num">
+                          <i className="bi bi-shield-check" />
+                          .1x2y.uk
                         </span>
                       </td>
+                      <td className="text-end" />
                     </tr>
                     <tr>
-                      <td className="text-body-secondary">{zh ? '最近登录' : 'Last Login'}</td>
+                      <td className="text-body-secondary">{zh ? '最近登录' : 'Last login'}</td>
                       <td className="font-mono-num small text-body-secondary">{formatTs(user.last_login_at)}</td>
+                      <td className="text-end" />
                     </tr>
                   </tbody>
                 </table>
@@ -1886,7 +1935,8 @@ export function App() {
             </div>
           </div>
             )}
-          </main>
+            </main>
+          </div>
         </>
       )}
 
