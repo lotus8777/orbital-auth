@@ -748,7 +748,7 @@ export function App() {
                       </div>
                     </div>
                     <div
-                      className="p-3 rounded-3 border font-mono-num small mb-3"
+                      className="p-3 border font-mono-num small mb-3"
                       style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.18)' }}
                     >
                       <div className="d-flex align-items-center gap-2">
@@ -767,7 +767,7 @@ export function App() {
                       <button type="button" onClick={handleApproveOAuth} className="btn auth-btn flex-grow-1">
                         {zh ? '同意并继续' : 'Approve & Continue'}
                       </button>
-                      <button type="button" onClick={() => navigate('#/')} className="btn btn-outline-light rounded-3">
+                      <button type="button" onClick={() => navigate('#/')} className="btn btn-outline-light">
                         {zh ? '取消' : 'Cancel'}
                       </button>
                     </div>
@@ -1296,14 +1296,14 @@ export function App() {
 
             <main className="g-main">
               {notice && (
-                <div className="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 rounded-4" role="alert">
+                <div className="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
                   <i className="bi bi-check-circle-fill" />
                   <span>{notice}</span>
                   <button type="button" className="btn-close" aria-label="Close" onClick={() => setNotice('')} />
                 </div>
               )}
               {err && (
-                <div className="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 rounded-4" role="alert">
+                <div className="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
                   <i className="bi bi-exclamation-triangle-fill" />
                   <span>{err}</span>
                   <button type="button" className="btn-close" aria-label="Close" onClick={() => setErr('')} />
@@ -1827,7 +1827,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={openEditProfileModal}
-                  className="btn btn-primary rounded-pill px-4 d-inline-flex align-items-center gap-2"
+                  className="btn btn-primary px-4 d-inline-flex align-items-center gap-2"
                 >
                   <i className="bi bi-pencil-square" />
                   <span>{zh ? '编辑资料' : 'Edit Profile'}</span>
@@ -1835,7 +1835,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={openChangePasswordModal}
-                  className="btn btn-outline-primary rounded-pill px-4 d-inline-flex align-items-center gap-2"
+                  className="btn btn-outline-primary px-4 d-inline-flex align-items-center gap-2"
                 >
                   <i className="bi bi-key" />
                   <span>{zh ? '修改密码' : 'Change Password'}</span>
@@ -2144,7 +2144,7 @@ export function App() {
       >
         {modal?.type === 'editUser' && (
           <form onSubmit={submitEditUser}>
-            <div className="mb-3 p-2 rounded border bg-body-tertiary font-mono-num small">
+            <div className="mb-3 p-2 border bg-body-tertiary font-mono-num small">
               <div>@{modal.target.username}</div>
               <div className="text-body-secondary">{modal.target.email}</div>
             </div>
