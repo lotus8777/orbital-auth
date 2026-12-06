@@ -378,7 +378,7 @@ class AuthDB:
                 if not invite_code:
                     raise PermissionError("Invite code is required")
                 inv = self._conn.execute(
-                    "SELECT * FROM invites WHERE code = ?",
+                    "SELECT * FROM invites WHERE code = ? COLLATE NOCASE",
                     (invite_code,),
                 ).fetchone()
                 if not inv:
@@ -401,7 +401,7 @@ class AuthDB:
 
             if mode == "invite":
                 self._conn.execute(
-                    "UPDATE invites SET uses = uses + 1 WHERE code = ?",
+                    "UPDATE invites SET uses = uses + 1 WHERE code = ? COLLATE NOCASE",
                     (invite_code,),
                 )
 
