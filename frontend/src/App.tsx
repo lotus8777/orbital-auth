@@ -113,6 +113,8 @@ export function App() {
   // OAuth Authorize state
   const [oauthClientName, setOauthClientName] = useState('');
   const autoApprovedRef = useRef('');
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   const zh = lang === 'zh';
 
@@ -135,6 +137,24 @@ export function App() {
   useEffect(() => {
     localStorage.setItem('orbital_auth_lang', lang);
   }, [lang]);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setUserMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [userMenuOpen]);
 
   useEffect(() => {
     if (regCooldown <= 0 && resetCooldown <= 0) return;
@@ -358,6 +378,7 @@ export function App() {
   };
 
   const handleLogout = async () => {
+    setUserMenuOpen(false);
     await fetch('./api/logout', { method: 'POST' });
     setUser(null);
     setOverview(null);
@@ -1222,27 +1243,81 @@ export function App() {
                     <i className={`bi ${dark ? 'bi-sun-fill text-warning' : 'bi-moon-stars-fill'}`} />
                   </button>
                   {user && (
-                    <>
-                      <span
-                        className="amd-user-chip"
+                    <div className="amd-user-menu-wrap" ref={userMenuRef}>
+                      <button
+                        type="button"
+                        onClick={() => setUserMenuOpen((prev) => !prev)}
+                        className={`amd-user-chip ${userMenuOpen ? 'open' : ''}`}
                         title={`${user.display_name} (@${user.username})`}
+                        aria-expanded={userMenuOpen}
+                        aria-haspopup="menu"
                       >
                         <span className="amd-avatar-sq">
                           {(user.display_name || user.username).slice(0, 1).toUpperCase()}
                         </span>
-                        <span className="d-none sm-inline d-sm-inline font-mono-num">
+                        <span className="d-none d-sm-inline font-mono-num">
                           @{user.username}
                         </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="amd-top-btn amd-top-btn-icon"
-                        title={zh ? '退出登录' : 'Sign Out'}
-                      >
-                        <i className="bi bi-box-arrow-right" />
+                        <i className={`bi ${userMenuOpen ? 'bi-chevron-up' : 'bi-chevron-down'} small opacity-75`} />
                       </button>
-                    </>
+
+                      {userMenuOpen && (
+                        <div className="amd-user-dropdown" role="menu">
+                          <div className="amd-user-dd-head">
+                            <div className="fw-semibold text-white small">{user.display_name}</div>
+                            <div className="font-mono-num" style={{ fontSize: '0.75rem', color: '#a7aeb8' }}>
+                              @{user.username} · {user.email}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              navigate('#/');
+                            }}
+                            className="amd-user-dd-item"
+                          >
+                            <i className="bi bi-person-circle" />
+                            <span>{zh ? '个人信息' : 'Personal Info'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              openEditProfileModal();
+                            }}
+                            className="amd-user-dd-item"
+                          >
+                            <i className="bi bi-pencil-square" />
+                            <span>{zh ? '编辑资料' : 'Edit Profile'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              openChangePasswordModal();
+                            }}
+                            className="amd-user-dd-item"
+                          >
+                            <i className="bi bi-key" />
+                            <span>{zh ? '修改密码' : 'Change Password'}</span>
+                          </button>
+                          <div className="amd-user-dd-sep" />
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={handleLogout}
+                            className="amd-user-dd-item amd-user-dd-danger"
+                          >
+                            <i className="bi bi-box-arrow-right" />
+                            <span>{zh ? '退出登录' : 'Sign Out'}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

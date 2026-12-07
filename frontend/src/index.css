@@ -318,9 +318,13 @@ html[data-bs-theme='light'] .amd-cyan-link {
   padding: 0;
 }
 
+.amd-user-menu-wrap {
+  position: relative;
+}
+
 .amd-user-chip {
   height: 36px;
-  padding: 0 0.75rem 0 0.45rem;
+  padding: 0 0.72rem 0 0.45rem;
   border: 1px solid rgba(193, 169, 104, 0.5);
   background: #141519;
   display: inline-flex;
@@ -328,6 +332,76 @@ html[data-bs-theme='light'] .amd-cyan-link {
   gap: 0.55rem;
   color: #ffffff;
   font-size: 0.84rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.amd-user-chip:hover,
+.amd-user-chip.open {
+  border-color: var(--amd-gold-light);
+  background: #1e2128;
+}
+
+.amd-user-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 236px;
+  z-index: 1050;
+  background: #22252c;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 2px solid var(--amd-gold);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  color: #f1f1f2;
+}
+
+.amd-user-dd-head {
+  padding: 0.78rem 0.95rem;
+  background: #1a1c22;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.amd-user-dd-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #e2e6ed;
+  padding: 0.62rem 0.95rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.amd-user-dd-item:hover {
+  background: rgba(0, 194, 222, 0.14);
+  color: #ffffff;
+}
+
+.amd-user-dd-item:hover i {
+  color: var(--amd-cyan);
+}
+
+.amd-user-dd-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.amd-user-dd-danger {
+  color: #ff8087;
+}
+
+.amd-user-dd-danger:hover {
+  background: rgba(237, 28, 36, 0.18);
+  color: #ffb3b7;
+}
+
+.amd-user-dd-danger:hover i {
+  color: #ff8087;
 }
 
 .amd-avatar-sq {
