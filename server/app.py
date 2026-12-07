@@ -292,7 +292,9 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                 return
 
             if path == "/api/internal/verify":
-                user = self._current_user()
+                touch = (qs.get("touch") or ["1"])[0] != "0"
+                tok = self._read_cookie_token() or self._bearer_token()
+                user = db.verify_session(tok, touch=touch)
                 if not user:
                     extra = (
                         [("Set-Cookie", self._cookie_header("", 0))]
