@@ -16,7 +16,10 @@ from server.config import hash_password, sign_hs256_jwt, verify_password
 
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{2,23}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-SESSION_TTL_SEC = 30 * 86400.0
+SESSION_IDLE_TTL_SEC = 30 * 60.0
+SESSION_TOUCH_INTERVAL_SEC = 30.0
+SESSION_COOKIE_MAX_AGE = 12 * 3600
+SESSION_TTL_SEC = SESSION_IDLE_TTL_SEC
 OAUTH_CODE_TTL_SEC = 300.0
 OAUTH_TOKEN_TTL_SEC = 7 * 86400.0
 
@@ -82,6 +85,7 @@ class AuthDB:
                     token_hash TEXT PRIMARY KEY,
                     user_id INTEGER NOT NULL,
                     created_at REAL DEFAULT 0,
+                    last_activity_at REAL DEFAULT 0,
                     expires_at REAL DEFAULT 0,
                     user_agent TEXT DEFAULT '',
                     ip TEXT DEFAULT ''
@@ -151,6 +155,27 @@ class AuthDB:
             }
             if "email_verified" not in user_cols:
                 self._conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0")
+            sess_cols = {
+                r["name"] for r in self._conn.execute("PRAGMA table_info(sessions)").fetchall()
+            }
+            if "last_activity_at" not in sess_cols:
+                self._conn.execute("ALTER TABLE sessions ADD COLUMN last_activity_at REAL DEFAULT 0")
+            self._conn.execute(
+                "UPDATE sessions SET last_activity_at = created_at WHERE last_activity_at <= 0"
+            )
+            now_ts = time.time()
+            self._conn.execute(
+                """
+                UPDATE sessions
+                SET expires_at = CASE
+                    WHEN last_activity_at > 0 THEN last_activity_at + ?
+                    ELSE created_at + ?
+                END
+                WHERE expires_at > ?
+                """,
+                (SESSION_IDLE_TTL_SEC, SESSION_IDLE_TTL_SEC, now_ts + SESSION_IDLE_TTL_SEC),
+            )
+            self._conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now_ts,))
             defaults = {
                 "site_title": site_title,
                 "site_subtitle": site_subtitle,
@@ -478,10 +503,18 @@ class AuthDB:
             token_hash = _sha256(raw_token)
             self._conn.execute(
                 """
-                INSERT INTO sessions (token_hash, user_id, created_at, expires_at, user_agent, ip)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO sessions (token_hash, user_id, created_at, last_activity_at, expires_at, user_agent, ip)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (token_hash, row["id"], now, now + SESSION_TTL_SEC, user_agent[:240], ip),
+                (
+                    token_hash,
+                    row["id"],
+                    now,
+                    now,
+                    now + SESSION_IDLE_TTL_SEC,
+                    user_agent[:240],
+                    ip,
+                ),
             )
             self._conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now, row["id"]))
             self._audit(row["username"], "login", "session issued", ip)
@@ -489,7 +522,7 @@ class AuthDB:
             updated = self._conn.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
             return raw_token, self._user_dto(updated)
 
-    def verify_session(self, raw_token: str | None) -> dict[str, Any] | None:
+    def verify_session(self, raw_token: str | None, touch: bool = True) -> dict[str, Any] | None:
         if not raw_token:
             return None
         now = time.time()
@@ -497,16 +530,28 @@ class AuthDB:
         with self._lock:
             row = self._conn.execute(
                 """
-                SELECT u.*
+                SELECT s.expires_at AS sess_expires_at,
+                       s.last_activity_at AS sess_last_activity_at,
+                       u.*
                 FROM sessions s
                 JOIN users u ON u.id = s.user_id
-                WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'
+                WHERE s.token_hash = ? AND u.status = 'active'
                 LIMIT 1
                 """,
-                (th, now),
+                (th,),
             ).fetchone()
             if not row:
                 return None
+            if float(row["sess_expires_at"] or 0.0) <= now:
+                self._conn.execute("DELETE FROM sessions WHERE token_hash = ?", (th,))
+                self._conn.commit()
+                return None
+            if touch and (now - float(row["sess_last_activity_at"] or 0.0) >= SESSION_TOUCH_INTERVAL_SEC):
+                self._conn.execute(
+                    "UPDATE sessions SET last_activity_at = ?, expires_at = ? WHERE token_hash = ?",
+                    (now, now + SESSION_IDLE_TTL_SEC, th),
+                )
+                self._conn.commit()
             return self._user_dto(row)
 
     def revoke_session(self, raw_token: str | None, ip: str = "") -> None:

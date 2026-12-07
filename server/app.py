@@ -18,7 +18,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from server.config import Settings, load_settings
-from server.db import AuthDB, SESSION_TTL_SEC
+from server.db import AuthDB, SESSION_COOKIE_MAX_AGE, SESSION_TTL_SEC
 from server.mailer import build_code_email, build_test_email, send_resend_email
 
 CAPTCHA_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -283,13 +283,23 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
 
             if path == "/api/me":
                 user = self._current_user()
-                self._send_json(HTTPStatus.OK, {"authenticated": bool(user), "user": user})
+                extra = (
+                    [("Set-Cookie", self._cookie_header("", 0))]
+                    if not user and self._read_cookie_token()
+                    else None
+                )
+                self._send_json(HTTPStatus.OK, {"authenticated": bool(user), "user": user}, extra)
                 return
 
             if path == "/api/internal/verify":
                 user = self._current_user()
                 if not user:
-                    self._send_json(HTTPStatus.UNAUTHORIZED, {"authenticated": False, "user": None})
+                    extra = (
+                        [("Set-Cookie", self._cookie_header("", 0))]
+                        if self._read_cookie_token()
+                        else None
+                    )
+                    self._send_json(HTTPStatus.UNAUTHORIZED, {"authenticated": False, "user": None}, extra)
                     return
                 self._send_json(HTTPStatus.OK, {"authenticated": True, "user": user})
                 return
@@ -417,7 +427,7 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                 headers: list[tuple[str, str]] = []
                 if auth_res:
                     raw_tok, user_dto = auth_res
-                    headers.append(("Set-Cookie", self._cookie_header(raw_tok, int(SESSION_TTL_SEC))))
+                    headers.append(("Set-Cookie", self._cookie_header(raw_tok, int(SESSION_COOKIE_MAX_AGE))))
                     ret = _normalize_return_to(str(body.get("return_to") or ""))
                     redirect_url = ret if db.is_allowed_redirect(ret) else ""
                     self._send_json(HTTPStatus.OK, {"user": user_dto, "redirect_url": redirect_url}, headers)
@@ -463,7 +473,7 @@ def make_handler(settings: Settings, db: AuthDB) -> type[BaseHTTPRequestHandler]
                     HTTPStatus.OK,
                     {"user": user, "redirect_url": redirect_url},
                     [
-                        ("Set-Cookie", self._cookie_header(raw_tok, int(SESSION_TTL_SEC))),
+                        ("Set-Cookie", self._cookie_header(raw_tok, int(SESSION_COOKIE_MAX_AGE))),
                         ("Set-Cookie", self._captcha_cookie_header("", 0)),
                     ],
                 )
