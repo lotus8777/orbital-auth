@@ -53,6 +53,7 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 
+app.MapStaticAssets();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -13,7 +13,7 @@
             <div class="auth-title">@State.Config.SiteTitle</div>
             <div class="auth-sub">@State.Config.SiteSubtitle</div>
         </div>
-        <form @onsubmit="HandleLoginAsync" @onsubmit:preventDefault="true">
+        <form action="javascript:void(0)" @onsubmit="HandleLoginAsync" @onsubmit:preventDefault="true">
             @if (!string.IsNullOrEmpty(State.Notice))
             {
                 <div class="alert alert-success py-2 small">@State.Notice</div>

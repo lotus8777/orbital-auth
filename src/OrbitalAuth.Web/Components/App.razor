@@ -10,9 +10,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/lib/bootstrap/bootstrap.min.css" />
-    <link rel="stylesheet" href="/lib/bootstrap-icons/bootstrap-icons.min.css" />
-    <link rel="stylesheet" href="/css/app.css" />
+    <link rel="stylesheet" href="@Assets["lib/bootstrap/bootstrap.min.css"]" />
+    <link rel="stylesheet" href="@Assets["lib/bootstrap-icons/bootstrap-icons.min.css"]" />
+    <link rel="stylesheet" href="@Assets["css/app.css"]" />
     <script>
         (function () {
             var dark = localStorage.getItem('orbital_auth_amd_theme') !== 'light';
@@ -39,7 +39,7 @@
 </head>
 <body>
     <Routes @rendermode="InteractiveServer" />
-    <script src="/js/orbital.js"></script>
+    <script src="@Assets["js/orbital.js"]"></script>
     <script src="/_framework/blazor.web.js"></script>
 </body>
 </html>
