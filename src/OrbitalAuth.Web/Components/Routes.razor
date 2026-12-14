@@ -1,8 +1,5 @@
-<Router AppAssembly="typeof(Program).Assembly">
+<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.Home)">
     <Found Context="routeData">
         <RouteView RouteData="routeData" />
     </Found>
-    <NotFound>
-        <OrbitalAuth.Web.Components.Pages.Home />
-    </NotFound>
 </Router>

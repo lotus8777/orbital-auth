@@ -15,12 +15,6 @@ window.orbitalAuth = {
   setTitle: function (title) {
     document.title = title;
   },
-  getHash: function () {
-    return window.location.hash || '#/';
-  },
-  setHash: function (hash) {
-    window.location.hash = hash;
-  },
   getHref: function () {
     return window.location.href;
   },
@@ -29,10 +23,6 @@ window.orbitalAuth = {
   },
   redirect: function (url) {
     window.location.href = url;
-  },
-  reloadToHash: function (hash) {
-    window.location.hash = hash || '#/';
-    window.location.reload();
   },
   copyText: function (text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -43,28 +33,22 @@ window.orbitalAuth = {
   setModalOpen: function (open) {
     document.body.classList.toggle('modal-open', !!open);
   },
-  watchHash: function (dotNetRef) {
-    const handler = () => {
-      dotNetRef.invokeMethodAsync('OnHashChanged', window.location.hash || '#/');
+  requestJson: async function (method, url, payload) {
+    const opts = {
+      method: method || 'GET',
+      credentials: 'same-origin',
+      headers: {}
     };
-    window.addEventListener('hashchange', handler);
-    return {
-      dispose: function () {
-        window.removeEventListener('hashchange', handler);
-      }
-    };
-  },
-  postJson: async function (url, payload) {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload || {})
-    });
-    let data = {};
+    if (payload !== undefined && payload !== null && method !== 'GET' && method !== 'HEAD') {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(payload);
+    }
+    const res = await fetch(url, opts);
+    let data = null;
     try {
       data = await res.json();
     } catch (_) {
-      data = {};
+      data = null;
     }
     return { ok: res.ok, status: res.status, data: data };
   }

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication;
+using OrbitalAuth.Web.Client;
 using OrbitalAuth.Web.Components;
 using OrbitalAuth.Web.Services;
 
@@ -33,6 +34,9 @@ builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.AddScoped<OrbitalApiClient>();
+builder.Services.AddScoped<OrbitalAppState>();
 
 var app = builder.Build();
 

@@ -1,0 +1,94 @@
+@page "/register"
+@layout AuthShell
+
+<PageTitle>@($"{State.Config.SiteTitle} · {(State.Zh ? "注册账号" : "Create Account")}")</PageTitle>
+
+<div class="auth-card">
+    <div class="p-4 p-sm-5">
+        <div class="text-center">
+            <div class="auth-logo">
+                <img src="/static/kitty-icon.png" alt="" onerror="this.style.display='none'" />
+            </div>
+            <div class="amd-kicker mt-3">1X2Y IDENTITY · REGISTRATION</div>
+            <div class="auth-title">@(State.Zh ? "注册账号" : "Create Account")</div>
+            <div class="auth-sub">@State.Config.SiteSubtitle</div>
+        </div>
+        @if (!string.IsNullOrEmpty(State.Notice))
+        {
+            <div class="alert alert-success py-2 small">@State.Notice</div>
+        }
+        @if (!string.IsNullOrEmpty(_err))
+        {
+            <div class="alert alert-danger py-2 small">@_err</div>
+        }
+        @if (State.Config.RegistrationMode == "closed")
+        {
+            <div class="alert alert-danger py-2 small mb-3">
+                @(State.Zh
+                    ? "当前管理员已关闭新用户注册，请联系管理员开启或提供账号。"
+                    : "Registration is currently closed by administrator.")
+            </div>
+        }
+        else
+        {
+            <form @onsubmit="HandleRegisterAsync" @onsubmit:preventDefault="true">
+                <div class="input-group mb-3">
+                    <span class="input-group-text"><i class="bi bi-person"></i></span>
+                    <input @bind="_username"
+                           placeholder="@(State.Zh ? "用户名（3-24 位字母/数字/_/-）" : "Username (3-24 chars)")"
+                           class="form-control font-mono-num" required />
+                </div>
+                <div class="input-group mb-3">
+                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                    <input type="email" @bind="_email" @bind:event="oninput"
+                           placeholder="@(State.Zh ? "电子邮箱" : "Email address")"
+                           class="form-control" required />
+                </div>
+                @if (State.Config.EmailEnabled && State.Config.RequireEmailVerify)
+                {
+                    <div class="input-group mb-3">
+                        <span class="input-group-text"><i class="bi bi-shield-check"></i></span>
+                        <input @bind="_emailCode"
+                               placeholder="@(State.Zh ? "6 位邮箱验证码" : "6-digit email code")"
+                               maxlength="6" class="form-control font-mono-num" required />
+                        <button type="button"
+                                disabled="@(_sendingCode || _cooldown > 0 || string.IsNullOrWhiteSpace(_email))"
+                                @onclick="SendCodeAsync"
+                                class="btn auth-code-btn">
+                            @(_cooldown > 0 ? $"{_cooldown}s" : State.Zh ? "发送验证码" : "Send Code")
+                        </button>
+                    </div>
+                }
+                <div class="input-group mb-3">
+                    <span class="input-group-text"><i class="bi bi-card-text"></i></span>
+                    <input @bind="_displayName"
+                           placeholder="@(State.Zh ? "显示昵称（可选）" : "Display name (optional)")"
+                           class="form-control" />
+                </div>
+                <div class="input-group mb-3">
+                    <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                    <input type="password" @bind="_password"
+                           placeholder="@(State.Zh ? "密码（至少 6 位）" : "Password (min 6 chars)")"
+                           class="form-control" required />
+                </div>
+                @if (State.Config.RegistrationMode == "invite")
+                {
+                    <div class="input-group mb-3">
+                        <span class="input-group-text"><i class="bi bi-key"></i></span>
+                        <input @bind="_inviteCode"
+                               placeholder="@(State.Zh ? "注册邀请码（必填）" : "Invite code (required)")"
+                               class="form-control font-mono-num" required />
+                    </div>
+                }
+                <button type="submit" disabled="@_busy" class="btn auth-btn w-100">
+                    @(State.Zh ? "注册" : "Register")
+                </button>
+            </form>
+        }
+        <div class="text-center mt-3">
+            <a href="@LoginHref" class="btn btn-link auth-link p-0">
+                @(State.Zh ? "返回登录" : "Back to Login")
+            </a>
+        </div>
+    </div>
+</div>

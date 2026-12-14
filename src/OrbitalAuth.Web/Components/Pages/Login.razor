@@ -1,0 +1,81 @@
+@page "/login"
+@layout AuthShell
+
+<PageTitle>@($"{State.Config.SiteTitle} · {State.Config.SiteSubtitle}")</PageTitle>
+
+<div class="auth-card">
+    <div class="p-4 p-sm-5">
+        <div class="text-center">
+            <div class="auth-logo">
+                <img src="/static/kitty-icon.png" alt="" onerror="this.style.display='none'" />
+            </div>
+            <div class="amd-kicker mt-3">1X2Y IDENTITY · UNIFIED SSO SIGN IN</div>
+            <div class="auth-title">@State.Config.SiteTitle</div>
+            <div class="auth-sub">@State.Config.SiteSubtitle</div>
+        </div>
+        <form @onsubmit="HandleLoginAsync" @onsubmit:preventDefault="true">
+            @if (!string.IsNullOrEmpty(State.Notice))
+            {
+                <div class="alert alert-success py-2 small">@State.Notice</div>
+            }
+            @if (!string.IsNullOrEmpty(_err))
+            {
+                <div class="alert alert-danger py-2 small">@_err</div>
+            }
+            <div class="input-group mb-3">
+                <span class="input-group-text"><i class="bi bi-person"></i></span>
+                <input @bind="_loginId"
+                       placeholder="@(State.Zh ? "用户名或邮箱" : "Username or Email")"
+                       class="form-control" autocomplete="username" autofocus required />
+            </div>
+            <div class="input-group mb-3">
+                <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                <input type="password" @bind="_password"
+                       placeholder="@(State.Zh ? "请输入密码" : "Enter password")"
+                       class="form-control" autocomplete="current-password" required />
+            </div>
+            <div class="d-flex gap-2 mb-3">
+                <div class="input-group flex-grow-1">
+                    <span class="input-group-text"><i class="bi bi-shield-check"></i></span>
+                    <input @bind="_captcha"
+                           placeholder="@(State.Zh ? "验证码" : "Captcha")"
+                           autocomplete="off" autocapitalize="characters" maxlength="6"
+                           class="form-control font-mono-num" required />
+                </div>
+                <img class="cap-img"
+                     src="/api/captcha?t=@_captchaNonce"
+                     alt="@(State.Zh ? "验证码" : "Captcha")"
+                     title="@(State.Zh ? "点击刷新验证码" : "Click to refresh captcha")"
+                     @onclick="RefreshCaptcha" />
+            </div>
+            <button type="submit" disabled="@_busy" class="btn auth-btn w-100">
+                @(State.Zh ? "登录" : "Log In")
+            </button>
+            <div class="text-center mt-3">
+                @if (State.Config.RegistrationMode != "closed")
+                {
+                    <a href="@RegisterHref" class="btn btn-link auth-link p-0 align-baseline">
+                        @(State.Zh ? "注册账号" : "Create Account")
+                    </a>
+                    <span class="mx-2 opacity-50">·</span>
+                }
+                <a href="/reset" class="btn btn-link auth-link p-0 align-baseline">
+                    @(State.Zh ? "忘记密码" : "Forgot Password")
+                </a>
+            </div>
+            <div class="text-center mt-2">
+                <a class="auth-link fs-4" href="https://t.me/KIRBYOFPOPSTAR" target="_blank" rel="noreferrer" title="Telegram">
+                    <i class="bi bi-telegram"></i>
+                </a>
+                <span class="mx-3"></span>
+                <a class="auth-link fs-4" href="https://x.com/capybalago" target="_blank" rel="noreferrer" title="X">
+                    <i class="bi bi-twitter-x"></i>
+                </a>
+                <span class="mx-3"></span>
+                <a class="auth-link fs-4" href="https://github.com/lotus8777/multi-sub-group-manager" target="_blank" rel="noreferrer" title="GitHub">
+                    <i class="bi bi-github"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>

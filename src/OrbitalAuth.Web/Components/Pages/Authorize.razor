@@ -1,0 +1,75 @@
+@page "/authorize"
+@layout AuthShell
+
+<PageTitle>@($"{State.Config.SiteTitle} · {(State.Zh ? "授权登录确认" : "Authorize Application")}")</PageTitle>
+
+@if (!State.Initialized)
+{
+    <div class="auth-card">
+        <div class="p-5 text-center text-body-secondary">
+            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+            <span>@(State.Zh ? "加载中..." : "Loading...")</span>
+        </div>
+    </div>
+}
+else if (State.User is { } user)
+{
+    <div class="auth-card">
+        <div class="p-4 p-sm-5">
+            <div class="text-center">
+                <div class="auth-logo">
+                    <img src="/static/kitty-icon.png" alt="" onerror="this.style.display='none'" />
+                </div>
+                <div class="amd-kicker mt-3">1X2Y IDENTITY · OAUTH2 AUTHORIZATION</div>
+                <div class="auth-title">@(State.Zh ? "授权登录确认" : "Authorize Application")</div>
+                <div class="auth-sub">
+                    @(State.Zh
+                        ? $"应用「{_clientName}」请求访问你的 {State.Config.SiteTitle} 身份信息"
+                        : $"Application \"{_clientName}\" is requesting access to your {State.Config.SiteTitle} identity.")
+                </div>
+            </div>
+            <div class="amd-tile p-3 font-mono-num small mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-person-circle" style="color: var(--amd-cyan)"></i>
+                    <span>@user.DisplayName (@@@user.Username)</span>
+                </div>
+                <div class="d-flex align-items-center gap-2 opacity-75 mt-1">
+                    <i class="bi bi-envelope"></i>
+                    <span>@user.Email</span>
+                </div>
+            </div>
+            @if (!string.IsNullOrEmpty(_err))
+            {
+                <div class="alert alert-danger py-2 small">@_err</div>
+            }
+            <div class="d-flex gap-2">
+                <button type="button" disabled="@_busy" @onclick="ApproveAsync" class="btn auth-btn flex-grow-1">
+                    @(State.Zh ? "同意并继续" : "Approve & Continue")
+                </button>
+                <a href="/" class="btn btn-outline-secondary">
+                    @(State.Zh ? "取消" : "Cancel")
+                </a>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="auth-card">
+        <div class="p-4 p-sm-5 text-center">
+            <div class="auth-logo">
+                <img src="/static/kitty-icon.png" alt="" onerror="this.style.display='none'" />
+            </div>
+            <div class="amd-kicker mt-3">1X2Y IDENTITY · SIGN IN REQUIRED</div>
+            <div class="auth-title">@(State.Zh ? "需要登录授权" : "Sign In Required")</div>
+            <div class="auth-sub">
+                @(State.Zh
+                    ? "请先登录 1x2y 统一账号，再授权应用访问你的身份信息。"
+                    : "Please sign in first to authorize this application.")
+            </div>
+            <button type="button" @onclick="GoToLoginAsync" class="btn auth-btn w-100">
+                @(State.Zh ? "前往登录" : "Sign In")
+            </button>
+        </div>
+    </div>
+}

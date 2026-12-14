@@ -1,0 +1,187 @@
+<div class="min-vh-100 d-flex flex-column" @onclick="() => _userMenuOpen = false">
+    <div class="amd-header-wrap">
+        <header class="amd-topbar">
+            <div class="amd-topbar-inner">
+                <a href="/" class="amd-brand">
+                    <span class="amd-wordmark">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M2 2h20v20l-6-6V8H8L2 2Z" fill="currentColor" />
+                            <path d="M2 10v12h12l-5-5H7v-2L2 10Z" fill="#00c2de" />
+                        </svg>
+                        <span>1X2Y</span>
+                    </span>
+                    <span class="amd-brand-sep"></span>
+                    <span class="amd-brand-sub">@State.Config.SiteTitle</span>
+                </a>
+
+                <div class="amd-topbar-actions">
+                    <button type="button" @onclick="State.ToggleLangAsync" class="amd-top-btn"
+                            title="@(State.Zh ? "Switch Language" : "切换语言")">
+                        <i class="bi bi-translate"></i>
+                        <span>@(State.Zh ? "EN" : "中")</span>
+                    </button>
+                    <button type="button" @onclick="State.ToggleThemeAsync" class="amd-top-btn amd-top-btn-icon"
+                            title="@(State.Dark ? (State.Zh ? "切换浅色模式" : "Light Mode") : (State.Zh ? "切换深色模式" : "Dark Mode"))">
+                        <i class="bi @(State.Dark ? "bi-sun-fill text-warning" : "bi-moon-stars-fill")"></i>
+                    </button>
+                    @if (State.User is { } user)
+                    {
+                        <div class="amd-user-menu-wrap" @onclick:stopPropagation="true">
+                            <button type="button"
+                                    @onclick="() => _userMenuOpen = !_userMenuOpen"
+                                    class="amd-user-chip @(_userMenuOpen ? "open" : "")"
+                                    title="@($"{user.DisplayName} (@{user.Username})")"
+                                    aria-expanded="@_userMenuOpen"
+                                    aria-haspopup="menu">
+                                <span class="amd-avatar-sq">
+                                    @((string.IsNullOrEmpty(user.DisplayName) ? user.Username : user.DisplayName)[..1].ToUpperInvariant())
+                                </span>
+                                <span class="d-none d-sm-inline font-mono-num">
+                                    @@@user.Username
+                                </span>
+                                <i class="bi @(_userMenuOpen ? "bi-chevron-up" : "bi-chevron-down") small opacity-75"></i>
+                            </button>
+
+                            @if (_userMenuOpen)
+                            {
+                                <div class="amd-user-dropdown" role="menu">
+                                    <div class="amd-user-dd-head">
+                                        <div class="fw-semibold small" style="color: var(--amd-text)">@user.DisplayName</div>
+                                        <div class="font-mono-num" style="font-size: 0.75rem; color: var(--amd-text-muted)">
+                                            @@@user.Username · @user.Email
+                                        </div>
+                                    </div>
+                                    <a role="menuitem" href="/" @onclick="() => _userMenuOpen = false" class="amd-user-dd-item text-decoration-none">
+                                        <i class="bi bi-person-circle"></i>
+                                        <span>@(State.Zh ? "个人信息" : "Personal Info")</span>
+                                    </a>
+                                    <button type="button" role="menuitem"
+                                            @onclick='() => { _userMenuOpen = false; _profileModal = "editProfile"; }'
+                                            class="amd-user-dd-item">
+                                        <i class="bi bi-pencil-square"></i>
+                                        <span>@(State.Zh ? "编辑资料" : "Edit Profile")</span>
+                                    </button>
+                                    <button type="button" role="menuitem"
+                                            @onclick='() => { _userMenuOpen = false; _profileModal = "changePassword"; }'
+                                            class="amd-user-dd-item">
+                                        <i class="bi bi-key"></i>
+                                        <span>@(State.Zh ? "修改密码" : "Change Password")</span>
+                                    </button>
+                                    <div class="amd-user-dd-sep"></div>
+                                    <button type="button" role="menuitem"
+                                            @onclick="State.LogoutAsync"
+                                            class="amd-user-dd-item amd-user-dd-danger">
+                                        <i class="bi bi-box-arrow-right"></i>
+                                        <span>@(State.Zh ? "退出登录" : "Sign Out")</span>
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </header>
+
+        <nav class="amd-navbar" aria-label="@(State.Zh ? "主导航" : "Primary Navigation")">
+            <div class="amd-navbar-inner">
+                <div class="amd-nav-list">
+                    <a href="/" class="amd-nav-link @(!IsAdminRoute ? "active" : "")">
+                        <i class="bi bi-person-circle"></i>
+                        <span>@(State.Zh ? "个人信息" : "Personal Info")</span>
+                    </a>
+
+                    @if (State.User?.IsAdmin == true)
+                    {
+                        <a href="/admin?tab=settings" class="amd-nav-link @(IsAdminRoute && ActiveAdminTab == "settings" ? "active" : "")">
+                            <i class="bi bi-sliders"></i>
+                            <span>@(State.Zh ? "全局配置" : "Settings")</span>
+                        </a>
+                        <a href="/admin?tab=users" class="amd-nav-link @(IsAdminRoute && ActiveAdminTab == "users" ? "active" : "")">
+                            <i class="bi bi-people"></i>
+                            <span>@(State.Zh ? "用户管理" : "Users")</span>
+                            @if (Overview is not null)
+                            {
+                                <span class="amd-nav-badge">@Overview.Users.Count</span>
+                            }
+                        </a>
+                        <a href="/admin?tab=invites" class="amd-nav-link @(IsAdminRoute && ActiveAdminTab == "invites" ? "active" : "")">
+                            <i class="bi bi-ticket-perforated"></i>
+                            <span>@(State.Zh ? "邀请码" : "Invites")</span>
+                            @if (Overview is not null)
+                            {
+                                <span class="amd-nav-badge">@Overview.Invites.Count</span>
+                            }
+                        </a>
+                        <a href="/admin?tab=clients" class="amd-nav-link @(IsAdminRoute && ActiveAdminTab == "clients" ? "active" : "")">
+                            <i class="bi bi-app-indicator"></i>
+                            <span>@(State.Zh ? "OAuth 应用" : "OAuth Clients")</span>
+                            @if (Overview is not null)
+                            {
+                                <span class="amd-nav-badge">@Overview.Clients.Count</span>
+                            }
+                        </a>
+                        <a href="/admin?tab=logs" class="amd-nav-link @(IsAdminRoute && ActiveAdminTab == "logs" ? "active" : "")">
+                            <i class="bi bi-journal-text"></i>
+                            <span>@(State.Zh ? "审计日志" : "Audit Logs")</span>
+                            @if (Overview is not null)
+                            {
+                                <span class="amd-nav-badge">@Overview.AuditLogs.Count</span>
+                            }
+                        </a>
+                    }
+                </div>
+
+                <span class="amd-nav-scope d-none d-md-inline-flex align-items-center gap-1">
+                    <i class="bi bi-shield-check"></i>
+                    <span>SSO · .1x2y.uk</span>
+                </span>
+            </div>
+        </nav>
+    </div>
+
+    @if (HeroContent is not null)
+    {
+        <section class="amd-hero-band">
+            <div class="amd-hero-inner">
+                @HeroContent
+            </div>
+        </section>
+    }
+
+    <main class="amd-container flex-grow-1">
+        @if (!string.IsNullOrEmpty(State.Notice))
+        {
+            <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+                <i class="bi bi-check-circle-fill"></i>
+                <span>@State.Notice</span>
+                <button type="button" class="btn-close" aria-label="Close" @onclick="State.ClearMessages"></button>
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(State.Error))
+        {
+            <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <span>@State.Error</span>
+                <button type="button" class="btn-close" aria-label="Close" @onclick="State.ClearMessages"></button>
+            </div>
+        }
+        @ChildContent
+    </main>
+
+    <footer class="amd-footer">
+        <div class="amd-footer-inner">
+            <div class="d-flex align-items-center gap-2">
+                <span class="amd-wordmark" style="font-size: 1rem"><span>1X2Y</span></span>
+                <span class="opacity-50">·</span>
+                <span>@State.Config.SiteSubtitle</span>
+            </div>
+            <div class="d-flex align-items-center gap-3 font-mono-num small">
+                <a class="amd-cyan-link" href="https://t.me/KIRBYOFPOPSTAR" target="_blank" rel="noreferrer">Telegram</a>
+                <a class="amd-cyan-link" href="https://x.com/capybalago" target="_blank" rel="noreferrer">X</a>
+                <a class="amd-cyan-link" href="https://github.com/lotus8777/orbital-auth" target="_blank" rel="noreferrer">GitHub</a>
+            </div>
+        </div>
+    </footer>
+
+    <ProfileModals Mode="@_profileModal" OnClose="() => _profileModal = null" />
+</div>

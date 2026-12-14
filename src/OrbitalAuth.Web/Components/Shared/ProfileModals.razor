@@ -1,0 +1,50 @@
+@if (Mode == "editProfile")
+{
+    <BsModal Show="true" Title="@(State.Zh ? "编辑个人资料" : "Edit Profile")" Icon="bi-pencil-square" OnClose="CloseAsync">
+        <form @onsubmit="SubmitEditProfileAsync" @onsubmit:preventDefault="true">
+            <div class="mb-3">
+                <label class="form-label small">@(State.Zh ? "显示昵称" : "Display Name")</label>
+                <input @bind="_profName" class="form-control" required />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small">@(State.Zh ? "电子邮箱" : "Email")</label>
+                <input type="email" @bind="_profEmail" class="form-control" required />
+            </div>
+            @if (!string.IsNullOrEmpty(_modalErr))
+            {
+                <div class="alert alert-danger py-2 small">@_modalErr</div>
+            }
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" @onclick="CloseAsync" class="btn btn-outline-secondary">@(State.Zh ? "取消" : "Cancel")</button>
+                <button type="submit" disabled="@_modalBusy" class="btn btn-primary">
+                    @(_modalBusy ? (State.Zh ? "保存中..." : "Saving...") : State.Zh ? "保存资料" : "Save Profile")
+                </button>
+            </div>
+        </form>
+    </BsModal>
+}
+else if (Mode == "changePassword")
+{
+    <BsModal Show="true" Title="@(State.Zh ? "修改登录密码" : "Change Password")" Icon="bi-key" OnClose="CloseAsync">
+        <form @onsubmit="SubmitChangePasswordAsync" @onsubmit:preventDefault="true">
+            <div class="mb-3">
+                <label class="form-label small">@(State.Zh ? "当前密码" : "Current Password")</label>
+                <input type="password" @bind="_oldPw" class="form-control" required />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small">@(State.Zh ? "新密码（至少 6 位）" : "New Password (min 6 chars)")</label>
+                <input type="password" @bind="_newPw" class="form-control" required />
+            </div>
+            @if (!string.IsNullOrEmpty(_modalErr))
+            {
+                <div class="alert alert-danger py-2 small">@_modalErr</div>
+            }
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" @onclick="CloseAsync" class="btn btn-outline-secondary">@(State.Zh ? "取消" : "Cancel")</button>
+                <button type="submit" disabled="@_modalBusy" class="btn btn-primary">
+                    @(_modalBusy ? (State.Zh ? "更新中..." : "Updating...") : State.Zh ? "更新密码" : "Update Password")
+                </button>
+            </div>
+        </form>
+    </BsModal>
+}

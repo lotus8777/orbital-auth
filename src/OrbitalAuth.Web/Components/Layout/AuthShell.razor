@@ -1,0 +1,49 @@
+@inherits LayoutComponentBase
+
+<div class="min-vh-100 d-flex flex-column">
+    <video class="bg-video" autoplay muted loop playsinline poster="/static/login-bg.webp">
+        <source src="/static/login-bg.mp4" type="video/mp4" />
+    </video>
+    <div class="bg-overlay"></div>
+
+    <div class="auth-page-wrap">
+        <header class="amd-topbar">
+            <div class="amd-topbar-inner">
+                <a href="@(State.User is not null ? "/" : "/login")" class="amd-brand">
+                    <span class="amd-wordmark">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M2 2h20v20l-6-6V8H8L2 2Z" fill="currentColor" />
+                            <path d="M2 10v12h12l-5-5H7v-2L2 10Z" fill="#00c2de" />
+                        </svg>
+                        <span>1X2Y</span>
+                    </span>
+                    <span class="amd-brand-sep"></span>
+                    <span class="amd-brand-sub">@State.Config.SiteTitle</span>
+                </a>
+
+                <div class="amd-topbar-actions">
+                    @if (State.User is not null)
+                    {
+                        <a href="/" class="amd-top-btn">
+                            <i class="bi bi-person-badge"></i>
+                            <span>@(State.Zh ? "返回中心" : "Hub")</span>
+                        </a>
+                    }
+                    <button type="button" @onclick="State.ToggleLangAsync" class="amd-top-btn"
+                            title="@(State.Zh ? "Switch Language" : "切换语言")">
+                        <i class="bi bi-translate"></i>
+                        <span>@(State.Zh ? "EN" : "中")</span>
+                    </button>
+                    <button type="button" @onclick="State.ToggleThemeAsync" class="amd-top-btn amd-top-btn-icon"
+                            title="@(State.Dark ? (State.Zh ? "切换浅色模式" : "Light Mode") : (State.Zh ? "切换深色模式" : "Dark Mode"))">
+                        <i class="bi @(State.Dark ? "bi-sun-fill text-warning" : "bi-moon-stars-fill")"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="auth-shell">
+            @Body
+        </main>
+    </div>
+</div>
