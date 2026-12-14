@@ -1,20 +1,21 @@
-FROM node:22-alpine AS frontend-builder
-WORKDIR /app/frontend
-COPY frontend/package*.json ./
-RUN npm ci
-COPY frontend/ ./
-RUN npm run build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
 
-FROM python:3.12-slim
+COPY OrbitalAuth.slnx ./
+COPY src/OrbitalAuth.Web/OrbitalAuth.Web.csproj src/OrbitalAuth.Web/
+RUN dotnet restore src/OrbitalAuth.Web/OrbitalAuth.Web.csproj
+
+COPY src/ src/
+RUN dotnet publish src/OrbitalAuth.Web/OrbitalAuth.Web.csproj -c Release -o /app/publish --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
-ENV PYTHONUNBUFFERED=1 \
+ENV ASPNETCORE_ENVIRONMENT=Production \
     HOST=0.0.0.0 \
     PORT=3090 \
-    DATA_DIR=/app/data \
-    STATIC_DIR=/app/frontend/dist
+    DATA_DIR=/app/data
 
-COPY server/ /app/server/
-COPY --from=frontend-builder /app/frontend/dist /app/frontend/dist
+COPY --from=build /app/publish ./
 RUN mkdir -p /app/data
 EXPOSE 3090
-CMD ["python3", "-m", "server.app"]
+ENTRYPOINT ["dotnet", "OrbitalAuth.Web.dll"]

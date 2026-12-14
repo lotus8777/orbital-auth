@@ -1,0 +1,1233 @@
+:root {
+  --amd-bg: #000000;
+  --amd-nav: #1a1a1b;
+  --amd-card: #16181d;
+  --amd-card-alt: #1a1a1b;
+  --amd-tile: #111112;
+  --amd-popover: #22252c;
+  --amd-footer: #1f232a;
+  --amd-border: rgba(255, 255, 255, 0.1);
+  --amd-border-strong: rgba(255, 255, 255, 0.22);
+  --amd-divider: #636363;
+  --amd-text: #ffffff;
+  --amd-text-soft: #f1f1f2;
+  --amd-text-muted: #a7aeb8;
+  --amd-gold: #c1a968;
+  --amd-gold-light: #ddc98a;
+  --amd-gold-dark: #8f7a44;
+  --amd-gold-ink: #130f05;
+  --amd-cyan: #00c2de;
+  --amd-cyan-hover: #18d0eb;
+  --amd-cyan-dark: #008094;
+  --amd-cyan-ink: #001e24;
+  --amd-red: #ed1c24;
+  --amd-ok: #34d399;
+  --amd-ok-bg: rgba(16, 185, 129, 0.16);
+  --amd-warn: #ddc98a;
+  --amd-warn-bg: rgba(193, 169, 104, 0.18);
+  --amd-err: #ff6b72;
+  --amd-err-bg: rgba(237, 28, 36, 0.18);
+  --amd-accent-bg: rgba(0, 194, 222, 0.16);
+  --bs-border-radius: 0;
+  --bs-border-radius-sm: 0;
+  --bs-border-radius-lg: 0;
+  --bs-border-radius-xl: 0;
+  --bs-border-radius-xxl: 0;
+  --bs-border-radius-pill: 0;
+}
+
+html[data-bs-theme='dark'] {
+  --amd-bg: #000000;
+  --amd-nav: #1a1a1b;
+  --amd-card: #16181d;
+  --amd-card-alt: #1a1a1b;
+  --amd-tile: #111112;
+  --amd-popover: #22252c;
+  --amd-footer: #1f232a;
+  --amd-border: rgba(255, 255, 255, 0.1);
+  --amd-border-strong: rgba(255, 255, 255, 0.22);
+  --amd-text: #ffffff;
+  --amd-text-soft: #f1f1f2;
+  --amd-text-muted: #a7aeb8;
+  --bs-body-bg: #000000;
+  --bs-body-color: #ffffff;
+  --bs-secondary-bg: #111112;
+  --bs-tertiary-bg: #1a1a1b;
+  --bs-border-color: rgba(255, 255, 255, 0.12);
+  --bs-card-bg: #16181d;
+  --bs-modal-bg: #16181d;
+  --bs-dropdown-bg: #22252c;
+  --bs-table-bg: transparent;
+  --bs-table-color: #f1f1f2;
+  --bs-table-hover-bg: rgba(0, 194, 222, 0.06);
+  --bs-primary: #00c2de;
+  --bs-primary-rgb: 0, 194, 222;
+}
+
+html[data-bs-theme='light'] {
+  --amd-bg: #f4f5f7;
+  --amd-nav: #f8f9fb;
+  --amd-card: #ffffff;
+  --amd-card-alt: #f8f9fb;
+  --amd-tile: #eef0f4;
+  --amd-popover: #ffffff;
+  --amd-footer: #ffffff;
+  --amd-border: #d5dae2;
+  --amd-border-strong: #9ca5b4;
+  --amd-divider: #c5ccd6;
+  --amd-text: #111318;
+  --amd-text-soft: #1f232a;
+  --amd-text-muted: #525866;
+  --amd-ok: #047857;
+  --amd-ok-bg: #d1fae5;
+  --amd-warn: #8f6510;
+  --amd-warn-bg: #fef3c7;
+  --amd-err: #b91c1c;
+  --amd-err-bg: #fee2e2;
+  --amd-accent-bg: rgba(0, 128, 148, 0.12);
+  --bs-body-bg: #f4f5f7;
+  --bs-body-color: #111318;
+  --bs-secondary-bg: #eef0f4;
+  --bs-tertiary-bg: #f8f9fb;
+  --bs-border-color: #d5dae2;
+  --bs-card-bg: #ffffff;
+  --bs-modal-bg: #ffffff;
+  --bs-primary: #008094;
+  --bs-primary-rgb: 0, 128, 148;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: 'Open Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background-color: var(--amd-bg);
+  color: var(--amd-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* AMD Developer Signature Buttons */
+.btn-amd-gold {
+  background: linear-gradient(140deg, #ddc98a 0%, #c1a968 50%, #8f7a44 100%);
+  border: 1px solid #ddc98a;
+  color: var(--amd-gold-ink);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  box-shadow: 0 3px 18px rgba(193, 169, 104, 0.34);
+  transition: filter 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.btn-amd-gold:hover,
+.btn-amd-gold:focus {
+  filter: brightness(1.07);
+  color: var(--amd-gold-ink);
+  border-color: #f0dfaa;
+  box-shadow: 0 5px 24px rgba(193, 169, 104, 0.52);
+}
+
+.btn-amd-gold-outline {
+  background: rgba(193, 169, 104, 0.08);
+  border: 1px solid var(--amd-gold);
+  color: var(--amd-gold-light);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.btn-amd-gold-outline:hover,
+.btn-amd-gold-outline:focus {
+  background: rgba(193, 169, 104, 0.2);
+  border-color: var(--amd-gold-light);
+  color: #ffffff;
+}
+
+.btn-amd-cyan,
+.btn-primary {
+  --bs-btn-bg: #00c2de;
+  --bs-btn-border-color: #00c2de;
+  --bs-btn-hover-bg: #18d0eb;
+  --bs-btn-hover-border-color: #18d0eb;
+  --bs-btn-active-bg: #009fb8;
+  --bs-btn-active-border-color: #009fb8;
+  --bs-btn-color: #001e24;
+  background: #00c2de;
+  border-color: #00c2de;
+  color: #001e24;
+  font-weight: 700;
+  box-shadow: 0 4px 18px rgba(0, 194, 222, 0.28);
+}
+
+.btn-amd-cyan:hover,
+.btn-primary:hover {
+  background: #18d0eb;
+  border-color: #18d0eb;
+  color: #001e24;
+  box-shadow: 0 5px 26px rgba(0, 194, 222, 0.45);
+}
+
+.btn-amd-cyan-outline,
+.btn-outline-primary {
+  --bs-btn-color: #00c2de;
+  --bs-btn-border-color: rgba(0, 194, 222, 0.58);
+  --bs-btn-hover-bg: rgba(0, 194, 222, 0.14);
+  --bs-btn-hover-border-color: #00c2de;
+  --bs-btn-hover-color: #ffffff;
+  color: #00c2de;
+  border-color: rgba(0, 194, 222, 0.58);
+  background: rgba(0, 194, 222, 0.06);
+  font-weight: 600;
+}
+
+html[data-bs-theme='light'] .btn-amd-gold-outline {
+  color: #6d5924;
+  background: rgba(193, 169, 104, 0.12);
+}
+
+html[data-bs-theme='light'] .btn-amd-gold-outline:hover {
+  color: #130f05;
+  background: rgba(193, 169, 104, 0.28);
+}
+
+html[data-bs-theme='light'] .btn-amd-cyan-outline,
+html[data-bs-theme='light'] .btn-outline-primary {
+  color: #007487;
+  border-color: #008094;
+}
+
+html[data-bs-theme='light'] .btn-amd-cyan-outline:hover,
+html[data-bs-theme='light'] .btn-outline-primary:hover {
+  color: #001e24;
+  background: rgba(0, 194, 222, 0.18);
+}
+
+.amd-cyan-link {
+  color: var(--amd-cyan);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.amd-cyan-link:hover {
+  color: var(--amd-cyan-hover);
+  text-decoration: underline;
+}
+
+html[data-bs-theme='light'] .amd-cyan-link {
+  color: var(--amd-cyan-dark);
+}
+
+/* AMD Two-Tier Sticky Header */
+.amd-header-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  background: #000000;
+}
+
+.amd-topbar {
+  background: #000000;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.amd-topbar-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.amd-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  text-decoration: none;
+  color: #ffffff;
+}
+
+.amd-brand:hover {
+  color: #ffffff;
+}
+
+.amd-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: 1.32rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+.amd-brand-sep {
+  width: 2px;
+  height: 22px;
+  background: var(--amd-divider);
+  flex-shrink: 0;
+}
+
+.amd-brand-sub {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: 1.06rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #f1f1f2;
+}
+
+.amd-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.amd-top-btn {
+  height: 36px;
+  padding: 0 0.78rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #141519;
+  color: #f1f1f2;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.amd-top-btn:hover {
+  border-color: var(--amd-cyan);
+  background: #1c222a;
+  color: #ffffff;
+}
+
+.amd-top-btn-icon {
+  width: 36px;
+  padding: 0;
+}
+
+.amd-user-menu-wrap {
+  position: relative;
+}
+
+.amd-user-chip {
+  height: 36px;
+  padding: 0 0.72rem 0 0.45rem;
+  border: 1px solid rgba(193, 169, 104, 0.5);
+  background: #141519;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #ffffff;
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.amd-user-chip:hover,
+.amd-user-chip.open {
+  border-color: var(--amd-gold-light);
+  background: #1e2128;
+}
+
+.amd-user-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 236px;
+  z-index: 1050;
+  background: #22252c;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 2px solid var(--amd-gold);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  color: #f1f1f2;
+}
+
+.amd-user-dd-head {
+  padding: 0.78rem 0.95rem;
+  background: #1a1c22;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.amd-user-dd-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #e2e6ed;
+  padding: 0.62rem 0.95rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.amd-user-dd-item:hover {
+  background: rgba(0, 194, 222, 0.14);
+  color: #ffffff;
+}
+
+.amd-user-dd-item:hover i {
+  color: var(--amd-cyan);
+}
+
+.amd-user-dd-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.amd-user-dd-danger {
+  color: #ff8087;
+}
+
+.amd-user-dd-danger:hover {
+  background: rgba(237, 28, 36, 0.18);
+  color: #ffb3b7;
+}
+
+.amd-user-dd-danger:hover i {
+  color: #ff8087;
+}
+
+.amd-avatar-sq {
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(140deg, #ddc98a 0%, #c1a968 50%, #8f7a44 100%);
+  color: #130f05;
+  font-weight: 800;
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Tier 2 Secondary Horizontal Nav Bar */
+.amd-navbar {
+  background: var(--amd-nav);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.amd-navbar-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.amd-navbar-inner::-webkit-scrollbar {
+  display: none;
+}
+
+.amd-nav-list {
+  display: flex;
+  align-items: stretch;
+  gap: 1.75rem;
+}
+
+.amd-nav-link {
+  position: relative;
+  border: none;
+  background: transparent;
+  color: #a7aeb8;
+  padding: 0.92rem 0.1rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.amd-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 0;
+  height: 2px;
+  background: #ffffff;
+  transform: translateX(-50%);
+  transition: width 0.26s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease;
+}
+
+.amd-nav-link:hover {
+  color: #ffffff;
+}
+
+.amd-nav-link:hover::after {
+  width: 100%;
+}
+
+.amd-nav-link.active {
+  color: #ffffff;
+}
+
+.amd-nav-link.active::after {
+  width: 100%;
+  background: var(--amd-cyan);
+}
+
+.amd-nav-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.08rem 0.42rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: #d0d5dd;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.amd-nav-link.active .amd-nav-badge {
+  background: rgba(0, 194, 222, 0.16);
+  border-color: rgba(0, 194, 222, 0.4);
+  color: var(--amd-cyan);
+}
+
+.amd-nav-scope {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  color: var(--amd-cyan);
+  border: 1px solid rgba(0, 194, 222, 0.35);
+  background: rgba(0, 194, 222, 0.08);
+  padding: 0.2rem 0.55rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .amd-brand-sub,
+  .amd-brand-sep {
+    display: none;
+  }
+  .amd-topbar-inner,
+  .amd-navbar-inner {
+    padding: 0 1rem;
+  }
+}
+
+/* AMD Hero Band */
+.amd-hero-band {
+  background:
+    linear-gradient(115deg, rgba(0, 0, 0, 0.96) 0%, rgba(11, 15, 22, 0.88) 54%, rgba(0, 42, 54, 0.56) 100%),
+    radial-gradient(circle at 86% 24%, rgba(0, 194, 222, 0.2), transparent 46%),
+    radial-gradient(circle at 20% 88%, rgba(193, 169, 104, 0.14), transparent 44%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 44px),
+    #000000;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.amd-hero-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+.amd-hero-panel {
+  background: rgba(22, 24, 29, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid var(--amd-gold);
+  padding: 1.65rem 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.amd-kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--amd-cyan);
+  margin-bottom: 0.45rem;
+}
+
+.amd-hero-title {
+  font-size: clamp(1.55rem, 2.4vw, 2.1rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+  margin: 0 0 0.4rem;
+}
+
+.amd-hero-sub {
+  color: #a7aeb8;
+  font-size: 0.92rem;
+  max-width: 640px;
+  margin: 0;
+}
+
+.amd-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+/* Main Content Container & Asymmetric 2fr/1fr Grid */
+.amd-container {
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 1.85rem 1.5rem 3.5rem;
+}
+
+.amd-hub-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1.65rem;
+  align-items: start;
+}
+
+@media (max-width: 991.98px) {
+  .amd-hub-grid {
+    grid-template-columns: 1fr;
+  }
+  .amd-hero-inner,
+  .amd-container {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .amd-hero-panel {
+    padding: 1.25rem;
+  }
+}
+
+/* Stat / Bento Tiles */
+.g-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.amd-bento-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 767.98px) {
+  .g-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.g-stat-tile,
+.amd-tile {
+  border: 1px solid var(--amd-border);
+  background: var(--amd-tile);
+  padding: 1rem 1.15rem;
+  text-align: left;
+  color: var(--amd-text);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.g-stat-tile {
+  cursor: pointer;
+}
+
+.g-stat-tile:hover {
+  border-color: var(--amd-cyan);
+  background: rgba(0, 194, 222, 0.07);
+}
+
+.g-stat-tile.active {
+  border-color: var(--amd-cyan);
+  border-top: 2px solid var(--amd-cyan);
+  background: rgba(0, 194, 222, 0.11);
+}
+
+.g-stat-label {
+  font-size: 0.78rem;
+  color: var(--amd-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.g-stat-tile.active .g-stat-label {
+  color: var(--amd-cyan);
+}
+
+.g-stat-val {
+  font-size: 1.45rem;
+  font-weight: 700;
+  margin-top: 0.35rem;
+}
+
+/* Cards & Tables */
+.card {
+  border: 1px solid var(--amd-border);
+  background: var(--amd-card);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.card-header {
+  background: var(--amd-card-alt);
+  border-bottom: 1px solid var(--amd-border);
+  padding: 1rem 1.35rem;
+}
+
+.impact-note {
+  font-size: 0.8rem;
+  color: var(--amd-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+}
+
+.table {
+  margin-bottom: 0;
+}
+
+.table thead th {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--amd-text-muted);
+  background: var(--amd-tile);
+  border-bottom: 1px solid var(--amd-border);
+  padding: 0.75rem 1.25rem;
+  white-space: nowrap;
+}
+
+.table tbody td {
+  padding: 0.92rem 1.25rem;
+  vertical-align: middle;
+  border-color: var(--amd-border);
+}
+
+.table-sm tbody td {
+  padding: 0.62rem 1rem;
+}
+
+.g-row-clickable {
+  cursor: pointer;
+}
+
+.g-row-clickable:hover td {
+  background-color: rgba(0, 194, 222, 0.07);
+}
+
+/* Badges */
+.badge-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.26rem 0.62rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.badge-soft-ok {
+  background: var(--amd-ok-bg);
+  border-color: rgba(52, 211, 153, 0.32);
+  color: var(--amd-ok);
+}
+
+.badge-soft-err {
+  background: var(--amd-err-bg);
+  border-color: rgba(237, 28, 36, 0.35);
+  color: var(--amd-err);
+}
+
+.badge-soft-warn {
+  background: var(--amd-warn-bg);
+  border-color: rgba(193, 169, 104, 0.38);
+  color: var(--amd-warn);
+}
+
+.badge-soft-accent {
+  background: var(--amd-accent-bg);
+  border-color: rgba(0, 194, 222, 0.38);
+  color: var(--amd-cyan);
+}
+
+.badge-soft-muted {
+  background: var(--amd-tile);
+  border-color: var(--amd-border);
+  color: var(--amd-text-muted);
+}
+
+/* Footer */
+.amd-footer {
+  background: var(--amd-footer);
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.amd-footer-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  font-size: 0.82rem;
+}
+
+/* AMD-Restyled Video Auth Shell (Login / Register / Reset / Authorize) */
+.bg-video {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    145deg,
+    rgba(0, 0, 0, 0.84) 0%,
+    rgba(9, 13, 20, 0.66) 52%,
+    rgba(0, 26, 34, 0.72) 100%
+  );
+}
+
+.auth-page-wrap {
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-shell {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.auth-card {
+  width: min(94vw, 468px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 3px solid var(--amd-gold);
+  background: rgba(18, 20, 26, 0.88);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #f1f1f2;
+  overflow: hidden;
+}
+
+html[data-bs-theme='light'] .auth-card {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: #d0d5dd;
+  border-top: 3px solid var(--amd-gold);
+  color: #111318;
+}
+
+.auth-logo {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  color: var(--amd-gold-light);
+  background: #111112;
+  border: 1px solid var(--amd-gold);
+  box-shadow: 0 6px 20px rgba(193, 169, 104, 0.25);
+  overflow: hidden;
+}
+
+.auth-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.auth-title {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin: 0.45rem 0 0.2rem;
+}
+
+.auth-sub {
+  font-size: 0.84rem;
+  color: #a7aeb8;
+  margin-bottom: 1.2rem;
+}
+
+html[data-bs-theme='light'] .auth-sub {
+  color: #525866;
+}
+
+.auth-card .input-group-text {
+  background: #111112;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-right: none;
+  color: var(--amd-gold-light);
+}
+
+html[data-bs-theme='light'] .auth-card .input-group-text {
+  background: #f4f5f7;
+  border-color: #cfd5df;
+  color: #8f7a44;
+}
+
+.auth-card .form-control {
+  background: #111112;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: inherit;
+  padding: 0.64rem 0.82rem;
+}
+
+.auth-card .input-group .form-control {
+  border-left: none;
+}
+
+html[data-bs-theme='light'] .auth-card .form-control {
+  background: #ffffff;
+  border-color: #cfd5df;
+}
+
+.auth-card .form-control::placeholder {
+  color: inherit;
+  opacity: 0.5;
+}
+
+.auth-card .form-control:focus {
+  background: #16181d;
+  border-color: var(--amd-cyan);
+  box-shadow: 0 0 0 0.18rem rgba(0, 194, 222, 0.22);
+  color: inherit;
+}
+
+html[data-bs-theme='light'] .auth-card .form-control:focus {
+  background: #ffffff;
+}
+
+.auth-btn {
+  background: linear-gradient(140deg, #ddc98a 0%, #c1a968 50%, #8f7a44 100%);
+  border: 1px solid #ddc98a;
+  padding: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #130f05;
+  box-shadow: 0 6px 22px rgba(193, 169, 104, 0.35);
+}
+
+.auth-btn:hover,
+.auth-btn:focus {
+  filter: brightness(1.07);
+  color: #130f05;
+  border-color: #f0dfaa;
+  box-shadow: 0 8px 28px rgba(193, 169, 104, 0.5);
+}
+
+.auth-code-btn {
+  border: 1px solid rgba(0, 194, 222, 0.65);
+  background: rgba(0, 194, 222, 0.1);
+  color: var(--amd-cyan);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+html[data-bs-theme='light'] .auth-code-btn {
+  color: var(--amd-cyan-dark);
+  border-color: var(--amd-cyan-dark);
+}
+
+.auth-code-btn:hover:not(:disabled) {
+  background: var(--amd-cyan);
+  border-color: var(--amd-cyan);
+  color: var(--amd-cyan-ink);
+}
+
+.auth-link {
+  color: var(--amd-cyan);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.auth-link:hover {
+  color: var(--amd-cyan-hover);
+  text-decoration: underline;
+}
+
+html[data-bs-theme='light'] .auth-link {
+  color: var(--amd-cyan-dark);
+}
+
+.cap-img {
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  background: #f4f6fa;
+  flex-shrink: 0;
+}
+
+/* Modals */
+.modal-backdrop.show {
+  opacity: 0.65;
+}
+
+.modal-content {
+  border: 1px solid var(--amd-border-strong);
+  border-top: 2px solid var(--amd-cyan);
+  background: var(--amd-card);
+  color: var(--amd-text);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+}
+
+.modal-header {
+  background: var(--amd-card-alt);
+  border-bottom: 1px solid var(--amd-border);
+  padding: 1.1rem 1.4rem;
+}
+
+.modal-body {
+  padding: 1.35rem 1.4rem 1.45rem;
+}
+
+.modal-icon-badge {
+  width: 32px;
+  height: 32px;
+  background: var(--amd-accent-bg);
+  border: 1px solid rgba(0, 194, 222, 0.35);
+  color: var(--amd-cyan);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+}
+
+/* Light Mode Overrides for Header, Navbar, Hero Band, Footer & Auth */
+html[data-bs-theme='light'] .amd-header-wrap {
+  background: #ffffff;
+}
+
+html[data-bs-theme='light'] .amd-topbar {
+  background: #ffffff;
+  border-bottom: 1px solid var(--amd-border);
+  color: var(--amd-text);
+}
+
+html[data-bs-theme='light'] .amd-brand,
+html[data-bs-theme='light'] .amd-brand:hover,
+html[data-bs-theme='light'] .amd-wordmark {
+  color: var(--amd-text);
+}
+
+html[data-bs-theme='light'] .amd-brand-sub {
+  color: #3a4150;
+}
+
+html[data-bs-theme='light'] .amd-top-btn {
+  border: 1px solid #cfd5df;
+  background: #f4f5f7;
+  color: var(--amd-text-soft);
+}
+
+html[data-bs-theme='light'] .amd-top-btn:hover {
+  border-color: var(--amd-cyan-dark);
+  background: rgba(0, 128, 148, 0.08);
+  color: var(--amd-text);
+}
+
+html[data-bs-theme='light'] .amd-user-chip {
+  border: 1px solid rgba(143, 122, 68, 0.55);
+  background: #f4f5f7;
+  color: var(--amd-text);
+}
+
+html[data-bs-theme='light'] .amd-user-chip:hover,
+html[data-bs-theme='light'] .amd-user-chip.open {
+  border-color: var(--amd-gold-dark);
+  background: #eaecef;
+}
+
+html[data-bs-theme='light'] .amd-user-dropdown {
+  background: #ffffff;
+  border: 1px solid var(--amd-border-strong);
+  border-top: 2px solid var(--amd-gold);
+  box-shadow: 0 12px 32px rgba(17, 19, 24, 0.14);
+  color: var(--amd-text);
+}
+
+html[data-bs-theme='light'] .amd-user-dd-head {
+  background: #f8f9fb;
+  border-bottom: 1px solid var(--amd-border);
+}
+
+html[data-bs-theme='light'] .amd-user-dd-item {
+  color: var(--amd-text-soft);
+}
+
+html[data-bs-theme='light'] .amd-user-dd-item:hover {
+  background: rgba(0, 128, 148, 0.08);
+  color: var(--amd-text);
+}
+
+html[data-bs-theme='light'] .amd-user-dd-item:hover i {
+  color: var(--amd-cyan-dark);
+}
+
+html[data-bs-theme='light'] .amd-user-dd-sep {
+  background: var(--amd-border);
+}
+
+html[data-bs-theme='light'] .amd-user-dd-danger {
+  color: #b91c1c;
+}
+
+html[data-bs-theme='light'] .amd-user-dd-danger:hover {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+html[data-bs-theme='light'] .amd-user-dd-danger:hover i {
+  color: #b91c1c;
+}
+
+html[data-bs-theme='light'] .amd-navbar {
+  background: var(--amd-nav);
+  border-bottom: 1px solid var(--amd-border);
+}
+
+html[data-bs-theme='light'] .amd-nav-link {
+  color: var(--amd-text-muted);
+}
+
+html[data-bs-theme='light'] .amd-nav-link::after {
+  background: var(--amd-text);
+}
+
+html[data-bs-theme='light'] .amd-nav-link:hover,
+html[data-bs-theme='light'] .amd-nav-link.active {
+  color: var(--amd-text);
+}
+
+html[data-bs-theme='light'] .amd-nav-link.active::after {
+  background: var(--amd-cyan-dark);
+}
+
+html[data-bs-theme='light'] .amd-nav-badge {
+  background: #e9ecf1;
+  color: var(--amd-text-soft);
+  border-color: var(--amd-border);
+}
+
+html[data-bs-theme='light'] .amd-nav-link.active .amd-nav-badge {
+  background: rgba(0, 128, 148, 0.12);
+  border-color: rgba(0, 128, 148, 0.35);
+  color: var(--amd-cyan-dark);
+}
+
+html[data-bs-theme='light'] .amd-nav-scope {
+  color: var(--amd-cyan-dark);
+  border-color: rgba(0, 128, 148, 0.35);
+  background: rgba(0, 128, 148, 0.08);
+}
+
+html[data-bs-theme='light'] .amd-hero-band {
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 246, 249, 0.9) 54%, rgba(226, 244, 248, 0.88) 100%),
+    radial-gradient(circle at 86% 24%, rgba(0, 128, 148, 0.12), transparent 46%),
+    radial-gradient(circle at 20% 88%, rgba(193, 169, 104, 0.14), transparent 44%),
+    repeating-linear-gradient(90deg, rgba(17, 19, 24, 0.035) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(0deg, rgba(17, 19, 24, 0.035) 0 1px, transparent 1px 44px),
+    #f4f5f7;
+  border-bottom: 1px solid var(--amd-border);
+  color: var(--amd-text);
+}
+
+html[data-bs-theme='light'] .amd-hero-panel {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--amd-border);
+  border-left: 3px solid var(--amd-gold);
+}
+
+html[data-bs-theme='light'] .amd-kicker,
+html[data-bs-theme='light'] .badge-soft-accent,
+html[data-bs-theme='light'] .g-stat-tile.active .g-stat-label {
+  color: var(--amd-cyan-dark);
+}
+
+html[data-bs-theme='light'] .amd-hero-title {
+  color: var(--amd-text);
+}
+
+html[data-bs-theme='light'] .amd-hero-sub {
+  color: var(--amd-text-muted);
+}
+
+html[data-bs-theme='light'] .amd-footer {
+  background: var(--amd-footer);
+  border-top: 1px solid var(--amd-border);
+  color: var(--amd-text-muted);
+}
+
+html[data-bs-theme='light'] .bg-overlay {
+  background: linear-gradient(
+    145deg,
+    rgba(244, 245, 247, 0.82) 0%,
+    rgba(235, 240, 246, 0.72) 52%,
+    rgba(220, 238, 243, 0.78) 100%
+  );
+}
+
+html[data-bs-theme='light'] .auth-logo {
+  background: #f8f9fb;
+  color: var(--amd-gold-dark);
+}
+
+html[data-bs-theme='light'] .cap-img {
+  border-color: #cfd5df;
+}
+
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+}

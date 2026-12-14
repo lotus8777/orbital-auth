@@ -2,6 +2,7 @@
 set -euo pipefail
 
 APP_DIR="/opt/orbital-auth"
+PUBLISH_DIR="${APP_DIR}/publish"
 SERVICE_NAME="orbital-auth"
 
 if [[ $EUID -ne 0 ]]; then
@@ -9,16 +10,15 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-mkdir -p "${APP_DIR}/data"
+mkdir -p "${APP_DIR}/data" "${PUBLISH_DIR}"
 
 if [[ ! -f "${APP_DIR}/.env" ]]; then
-  JWT_SECRET=$(python3 -c "import secrets; print(secrets.token_hex(32))")
-  ADMIN_PASSWORD=$(python3 -c "import secrets; print(secrets.token_urlsafe(14))")
+  JWT_SECRET=$(openssl rand -hex 32)
+  ADMIN_PASSWORD=$(openssl rand -base64 16 | tr -dc 'A-Za-z0-9' | head -c 16)
   cat > "${APP_DIR}/.env" <<EOF
 HOST=127.0.0.1
 PORT=3090
 DATA_DIR=${APP_DIR}/data
-STATIC_DIR=${APP_DIR}/frontend/dist
 COOKIE_DOMAIN=.1x2y.uk
 COOKIE_NAME=orbital_sso
 ISSUER=https://auth.1x2y.uk
@@ -33,17 +33,22 @@ EOF
   echo "Generated ${APP_DIR}/.env"
 fi
 
+if [[ -f "${APP_DIR}/src/OrbitalAuth.Web/OrbitalAuth.Web.csproj" ]] && command -v dotnet >/dev/null 2>&1; then
+  dotnet publish "${APP_DIR}/src/OrbitalAuth.Web/OrbitalAuth.Web.csproj" -c Release -o "${PUBLISH_DIR}"
+fi
+
 cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
 [Unit]
-Description=Orbital Auth Unified SSO Service
+Description=Orbital Auth Unified SSO Service (ASP.NET Core Blazor)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=${APP_DIR}
+WorkingDirectory=${PUBLISH_DIR}
 EnvironmentFile=${APP_DIR}/.env
-ExecStart=/usr/bin/python3 -m server.app
+Environment=ASPNETCORE_ENVIRONMENT=Production
+ExecStart=/usr/bin/dotnet ${PUBLISH_DIR}/OrbitalAuth.Web.dll
 Restart=always
 RestartSec=3
 StandardOutput=journal

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OrbitalAuth.Web/OrbitalAuth.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OrbitalAuth.Tests/OrbitalAuth.Tests.csproj" />
+  </Folder>
+</Solution>

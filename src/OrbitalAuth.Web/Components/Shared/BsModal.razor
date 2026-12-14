@@ -1,0 +1,45 @@
+@if (Show)
+{
+    <div class="modal-backdrop fade show" style="z-index: 1050" @onclick="OnClose"></div>
+    <div class="modal fade show d-block" style="z-index: 1055" tabindex="-1" role="dialog" aria-modal="true"
+         @onclick="HandleBackdropClick" @onkeydown="HandleKeyDown">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable @SizeClass" @onclick:stopPropagation="true">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold d-flex align-items-center gap-2">
+                        @if (!string.IsNullOrEmpty(Icon))
+                        {
+                            <span class="modal-icon-badge">
+                                <i class="bi @Icon"></i>
+                            </span>
+                        }
+                        <span>@Title</span>
+                    </h5>
+                    <button type="button" class="btn-close" aria-label="Close" @onclick="OnClose"></button>
+                </div>
+                <div class="modal-body">@ChildContent</div>
+                @if (Footer is not null)
+                {
+                    <div class="modal-footer">@Footer</div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Show { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public string? Size { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+
+    private string SizeClass => Size == "sm" ? "modal-sm" : Size == "lg" ? "modal-lg" : "";
+
+    private Task HandleBackdropClick() => OnClose.InvokeAsync();
+
+    private Task HandleKeyDown(KeyboardEventArgs e) =>
+        e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

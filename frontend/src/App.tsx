@@ -730,7 +730,7 @@ export function App() {
                 >
                   <span className="amd-wordmark">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path d="M2 2h20v20l-6-6V8H8L2 2Z" fill="#ffffff" />
+                      <path d="M2 2h20v20l-6-6V8H8L2 2Z" fill="currentColor" />
                       <path d="M2 10v12h12l-5-5H7v-2L2 10Z" fill="#00c2de" />
                     </svg>
                     <span>1X2Y</span>
@@ -794,12 +794,9 @@ export function App() {
                           : `Application "${oauthClientName}" is requesting access to your ${config.site_title} identity.`}
                       </div>
                     </div>
-                    <div
-                      className="p-3 border font-mono-num small mb-3"
-                      style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.18)' }}
-                    >
+                    <div className="amd-tile p-3 font-mono-num small mb-3">
                       <div className="d-flex align-items-center gap-2">
-                        <i className="bi bi-person-circle" style={{ color: '#00c2de' }} />
+                        <i className="bi bi-person-circle" style={{ color: 'var(--amd-cyan)' }} />
                         <span>
                           {user.display_name} (@{user.username})
                         </span>
@@ -814,7 +811,7 @@ export function App() {
                       <button type="button" onClick={handleApproveOAuth} className="btn auth-btn flex-grow-1">
                         {zh ? '同意并继续' : 'Approve & Continue'}
                       </button>
-                      <button type="button" onClick={() => navigate('#/')} className="btn btn-outline-light">
+                      <button type="button" onClick={() => navigate('#/')} className="btn btn-outline-secondary">
                         {zh ? '取消' : 'Cancel'}
                       </button>
                     </div>
@@ -1215,7 +1212,7 @@ export function App() {
                 >
                   <span className="amd-wordmark">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path d="M2 2h20v20l-6-6V8H8L2 2Z" fill="#ffffff" />
+                      <path d="M2 2h20v20l-6-6V8H8L2 2Z" fill="currentColor" />
                       <path d="M2 10v12h12l-5-5H7v-2L2 10Z" fill="#00c2de" />
                     </svg>
                     <span>1X2Y</span>
@@ -1264,8 +1261,8 @@ export function App() {
                       {userMenuOpen && (
                         <div className="amd-user-dropdown" role="menu">
                           <div className="amd-user-dd-head">
-                            <div className="fw-semibold text-white small">{user.display_name}</div>
-                            <div className="font-mono-num" style={{ fontSize: '0.75rem', color: '#a7aeb8' }}>
+                            <div className="fw-semibold small" style={{ color: 'var(--amd-text)' }}>{user.display_name}</div>
+                            <div className="font-mono-num" style={{ fontSize: '0.75rem', color: 'var(--amd-text-muted)' }}>
                               @{user.username} · {user.email}
                             </div>
                           </div>
