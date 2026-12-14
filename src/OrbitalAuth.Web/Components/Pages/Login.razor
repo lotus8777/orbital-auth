@@ -24,20 +24,23 @@
             }
             <div class="input-group mb-3">
                 <span class="input-group-text"><i class="bi bi-person"></i></span>
-                <input @bind="_loginId"
+                <input type="text" id="login-username" name="username"
+                       @bind="_loginId" @bind:event="oninput"
                        placeholder="@(State.Zh ? "用户名或邮箱" : "Username or Email")"
                        class="form-control" autocomplete="username" autofocus required />
             </div>
             <div class="input-group mb-3">
                 <span class="input-group-text"><i class="bi bi-lock"></i></span>
-                <input type="password" @bind="_password"
+                <input type="password" id="login-password" name="password"
+                       @bind="_password" @bind:event="oninput"
                        placeholder="@(State.Zh ? "请输入密码" : "Enter password")"
                        class="form-control" autocomplete="current-password" required />
             </div>
             <div class="d-flex gap-2 mb-3">
                 <div class="input-group flex-grow-1">
                     <span class="input-group-text"><i class="bi bi-shield-check"></i></span>
-                    <input @bind="_captcha"
+                    <input type="text" id="login-captcha" name="captcha"
+                           @bind="_captcha" @bind:event="oninput"
                            placeholder="@(State.Zh ? "验证码" : "Captcha")"
                            autocomplete="off" autocapitalize="characters" maxlength="6"
                            class="form-control font-mono-num" required />

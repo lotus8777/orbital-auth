@@ -471,11 +471,11 @@
     <form @onsubmit="SubmitEditSettingsAsync" @onsubmit:preventDefault="true">
         <div class="mb-3">
             <label class="form-label small">@(State.Zh ? "站点标题" : "Site Title")</label>
-            <input @bind="_setSiteTitle" class="form-control" required />
+            <input type="text" @bind="_setSiteTitle" class="form-control" required />
         </div>
         <div class="mb-3">
             <label class="form-label small">@(State.Zh ? "站点副标题" : "Site Subtitle")</label>
-            <input @bind="_setSiteSubtitle" class="form-control" required />
+            <input type="text" @bind="_setSiteSubtitle" class="form-control" required />
         </div>
         <div class="mb-3">
             <label class="form-label small">@(State.Zh ? "注册策略" : "Registration Mode")</label>
@@ -564,7 +564,7 @@
     <form @onsubmit="SubmitCreateInviteAsync" @onsubmit:preventDefault="true">
         <div class="mb-3">
             <label class="form-label small">@(State.Zh ? "备注（可选）" : "Note (optional)")</label>
-            <input @bind="_inviteNote" placeholder="@(State.Zh ? "如：发给朋友" : "e.g. For friend")" class="form-control" />
+            <input type="text" @bind="_inviteNote" placeholder="@(State.Zh ? "如：发给朋友" : "e.g. For friend")" class="form-control" />
         </div>
         <div class="row g-2 mb-3">
             <div class="col-6">
@@ -594,11 +594,11 @@
     <form @onsubmit="SubmitCreateClientAsync" @onsubmit:preventDefault="true">
         <div class="mb-3">
             <label class="form-label small">@(State.Zh ? "应用名称" : "Application Name")</label>
-            <input @bind="_clientName" placeholder="@(State.Zh ? "如：VPS Pulse" : "e.g. My App")" class="form-control" required />
+            <input type="text" @bind="_clientName" placeholder="@(State.Zh ? "如：VPS Pulse" : "e.g. My App")" class="form-control" required />
         </div>
         <div class="mb-3">
             <label class="form-label small">@(State.Zh ? "回调 URL" : "Redirect URIs")</label>
-            <input @bind="_clientRedirect" placeholder="https://app.1x2y.uk/callback" class="form-control font-mono-num" required />
+            <input type="text" @bind="_clientRedirect" placeholder="https://app.1x2y.uk/callback" class="form-control font-mono-num" required />
         </div>
         @if (!string.IsNullOrEmpty(_modalErr))
         {

@@ -4,7 +4,7 @@
         <form @onsubmit="SubmitEditProfileAsync" @onsubmit:preventDefault="true">
             <div class="mb-3">
                 <label class="form-label small">@(State.Zh ? "显示昵称" : "Display Name")</label>
-                <input @bind="_profName" class="form-control" required />
+                <input type="text" @bind="_profName" class="form-control" required />
             </div>
             <div class="mb-3">
                 <label class="form-label small">@(State.Zh ? "电子邮箱" : "Email")</label>
@@ -29,11 +29,11 @@ else if (Mode == "changePassword")
         <form @onsubmit="SubmitChangePasswordAsync" @onsubmit:preventDefault="true">
             <div class="mb-3">
                 <label class="form-label small">@(State.Zh ? "当前密码" : "Current Password")</label>
-                <input type="password" @bind="_oldPw" class="form-control" required />
+                <input type="password" @bind="_oldPw" class="form-control" autocomplete="current-password" required />
             </div>
             <div class="mb-3">
                 <label class="form-label small">@(State.Zh ? "新密码（至少 6 位）" : "New Password (min 6 chars)")</label>
-                <input type="password" @bind="_newPw" class="form-control" required />
+                <input type="password" @bind="_newPw" class="form-control" autocomplete="new-password" required />
             </div>
             @if (!string.IsNullOrEmpty(_modalErr))
             {
