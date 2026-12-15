@@ -93,11 +93,11 @@
                     @if (State.User?.IsAdmin == true)
                     {
                         var overview = EffectiveOverview;
-                        <a href="/admin/settings" class="amd-nav-link @(IsAdminRoute && ActiveAdminTab == "settings" ? "active" : "")">
+                        <a href="/admin/settings" class="amd-nav-link @(IsAdminRoute && string.Equals(ActiveAdminTab, "settings", StringComparison.Ordinal) ? "active" : "")">
                             <i class="bi bi-sliders"></i>
                             <span>@(State.Zh ? "全局配置" : "Settings")</span>
                         </a>
-                        <a href="/admin/users" class="amd-nav-link @(IsAdminRoute && ActiveAdminTab == "users" ? "active" : "")">
+                        <a href="/admin/users" class="amd-nav-link @(IsAdminRoute && string.Equals(ActiveAdminTab, "users", StringComparison.Ordinal) ? "active" : "")">
                             <i class="bi bi-people"></i>
                             <span>@(State.Zh ? "用户管理" : "Users")</span>
                             @if (overview is not null)
@@ -105,7 +105,7 @@
                                 <span class="amd-nav-badge">@overview.Users.Count</span>
                             }
                         </a>
-                        <a href="/admin/invites" class="amd-nav-link @(IsAdminRoute && ActiveAdminTab == "invites" ? "active" : "")">
+                        <a href="/admin/invites" class="amd-nav-link @(IsAdminRoute && string.Equals(ActiveAdminTab, "invites", StringComparison.Ordinal) ? "active" : "")">
                             <i class="bi bi-ticket-perforated"></i>
                             <span>@(State.Zh ? "邀请码" : "Invites")</span>
                             @if (overview is not null)
@@ -113,7 +113,7 @@
                                 <span class="amd-nav-badge">@overview.Invites.Count</span>
                             }
                         </a>
-                        <a href="/admin/clients" class="amd-nav-link @(IsAdminRoute && ActiveAdminTab == "clients" ? "active" : "")">
+                        <a href="/admin/clients" class="amd-nav-link @(IsAdminRoute && string.Equals(ActiveAdminTab, "clients", StringComparison.Ordinal) ? "active" : "")">
                             <i class="bi bi-app-indicator"></i>
                             <span>@(State.Zh ? "OAuth 应用" : "OAuth Clients")</span>
                             @if (overview is not null)
@@ -121,7 +121,7 @@
                                 <span class="amd-nav-badge">@overview.Clients.Count</span>
                             }
                         </a>
-                        <a href="/admin/logs" class="amd-nav-link @(IsAdminRoute && ActiveAdminTab == "logs" ? "active" : "")">
+                        <a href="/admin/logs" class="amd-nav-link @(IsAdminRoute && string.Equals(ActiveAdminTab, "logs", StringComparison.Ordinal) ? "active" : "")">
                             <i class="bi bi-journal-text"></i>
                             <span>@(State.Zh ? "审计日志" : "Audit Logs")</span>
                             @if (overview is not null)

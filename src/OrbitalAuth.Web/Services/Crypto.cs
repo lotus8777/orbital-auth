@@ -113,7 +113,7 @@ public static class PasswordHasher
         var pwd = Encoding.UTF8.GetBytes(password);
         var parts = storedHash.Split('$');
 
-        if (parts.Length == 4 && parts[0] == "pbkdf2_sha256")
+        if (parts.Length == 4 && string.Equals(parts[0], "pbkdf2_sha256", StringComparison.Ordinal))
         {
             if (!int.TryParse(parts[1], out var iterations) || iterations < 1000 || iterations > 2_000_000) return false;
             var actual = Rfc2898DeriveBytes.Pbkdf2(pwd, Encoding.UTF8.GetBytes(parts[2]), iterations, HashAlgorithmName.SHA256, 32);

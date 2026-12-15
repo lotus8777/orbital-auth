@@ -29,7 +29,7 @@ public sealed record UserDto(
     double CreatedAt,
     double LastLoginAt)
 {
-    [JsonIgnore] public bool IsAdmin => Role == "admin";
+    [JsonIgnore] public bool IsAdmin => string.Equals(Role, "admin", StringComparison.Ordinal);
 }
 
 public sealed record InviteDto(

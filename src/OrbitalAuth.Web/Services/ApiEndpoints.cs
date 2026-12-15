@@ -486,7 +486,7 @@ public static class ApiEndpoints
     public static string NormalizeReturnTo(string? raw)
     {
         var ret = (raw ?? "").Trim();
-        if (ret == "https://3x4y.us.ci" || ret.StartsWith("https://3x4y.us.ci/", StringComparison.Ordinal))
+        if (string.Equals(ret, "https://3x4y.us.ci", StringComparison.Ordinal) || ret.StartsWith("https://3x4y.us.ci/", StringComparison.Ordinal))
         {
             var suffix = ret["https://3x4y.us.ci".Length..];
             return "https://sub.1x2y.uk" + (string.IsNullOrEmpty(suffix) ? "/" : suffix);

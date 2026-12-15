@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 
 namespace OrbitalAuth.Web.Services;
@@ -86,7 +87,7 @@ public sealed class AuthSettings
             DataDir = dataDir,
             CookieDomain = (Environment.GetEnvironmentVariable("COOKIE_DOMAIN") ?? "").Trim(),
             CookieName = Env("COOKIE_NAME", "orbital_sso"),
-            Issuer = Env("ISSUER", $"http://{host}:{port}").TrimEnd('/'),
+            Issuer = Env("ISSUER", $"http://{host}:{port.ToString(CultureInfo.InvariantCulture)}").TrimEnd('/'),
             JwtSecret = Env("JWT_SECRET", Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32))),
             AdminUsername = Env("ADMIN_USERNAME", "lotus8777"),
             AdminEmail = Env("ADMIN_EMAIL", "lotus8777@gmail.com"),

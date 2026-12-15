@@ -36,10 +36,10 @@ public partial class Authorize : IDisposable
             _clientName = res.Ok && res.Data is not null ? res.Data.Name : cid;
         }
 
-        if (State.User is not null && Auto == "1" && !string.IsNullOrEmpty(cid) && !string.IsNullOrEmpty(RedirectUri))
+        if (State.User is not null && string.Equals(Auto, "1", StringComparison.Ordinal) && !string.IsNullOrEmpty(cid) && !string.IsNullOrEmpty(RedirectUri))
         {
             var key = $"{cid}|{OAuthState}|{RedirectUri}";
-            if (_autoApprovedKey != key)
+            if (!string.Equals(_autoApprovedKey, key, StringComparison.Ordinal))
             {
                 _autoApprovedKey = key;
                 await ApproveAsync();
@@ -48,7 +48,7 @@ public partial class Authorize : IDisposable
         StateHasChanged();
     }
 
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    private void HandleStateChanged() => _ = InvokeAsync(StateHasChanged);
 
     private async Task GoToLoginAsync()
     {
@@ -71,7 +71,7 @@ public partial class Authorize : IDisposable
                 _err = res.Error ?? (State.Zh ? "授权失败" : "Authorize failed");
                 return;
             }
-            var sep = ruri.Contains('?') ? "&" : "?";
+            var sep = ruri.Contains('?', StringComparison.Ordinal) ? "&" : "?";
             var target = $"{ruri}{sep}code={Uri.EscapeDataString(res.Data.Code)}";
             if (!string.IsNullOrEmpty(OAuthState)) target += $"&state={Uri.EscapeDataString(OAuthState)}";
             await JS.InvokeVoidAsync("orbitalAuth.redirect", target);
@@ -82,5 +82,9 @@ public partial class Authorize : IDisposable
         }
     }
 
-    public void Dispose() => State.OnChange -= HandleStateChanged;
+    public void Dispose()
+    {
+        State.OnChange -= HandleStateChanged;
+        GC.SuppressFinalize(this);
+    }
 }

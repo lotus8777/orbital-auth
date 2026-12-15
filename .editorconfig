@@ -1,0 +1,7 @@
+root = true
+
+# IDE0073 ("Name the parameter to improve code readability") fires on generated
+# code for directives like @onsubmit:preventDefault="true", which cannot take
+# named arguments in Razor markup.
+[*.razor]
+dotnet_diagnostic.IDE0073.severity = none

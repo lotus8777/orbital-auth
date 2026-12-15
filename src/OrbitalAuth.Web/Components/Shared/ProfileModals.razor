@@ -1,4 +1,4 @@
-@if (Mode == "editProfile")
+@if (string.Equals(Mode, "editProfile", StringComparison.Ordinal))
 {
     <BsModal Show="true" Title="@(State.Zh ? "编辑个人资料" : "Edit Profile")" Icon="bi-pencil-square" OnClose="CloseAsync">
         <form @onsubmit="SubmitEditProfileAsync" @onsubmit:preventDefault="true">
@@ -23,7 +23,7 @@
         </form>
     </BsModal>
 }
-else if (Mode == "changePassword")
+else if (string.Equals(Mode, "changePassword", StringComparison.Ordinal))
 {
     <BsModal Show="true" Title="@(State.Zh ? "修改登录密码" : "Change Password")" Icon="bi-key" OnClose="CloseAsync">
         <form @onsubmit="SubmitChangePasswordAsync" @onsubmit:preventDefault="true">

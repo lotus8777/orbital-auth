@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using OrbitalAuth.Web.Client;
 using OrbitalAuth.Web.Components;
@@ -17,14 +18,14 @@ var settings = AuthSettings.Load(envBaseDir);
 // Configure Kestrel listen URL from HOST / PORT if ASPNETCORE_URLS is not explicitly set.
 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
 {
-    builder.WebHost.UseUrls($"http://{settings.Host}:{settings.Port}");
+    builder.WebHost.UseUrls($"http://{settings.Host}:{settings.Port.ToString(CultureInfo.InvariantCulture)}");
 }
 
 builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton<AuthDb>();
 builder.Services.AddSingleton<CaptchaService>();
 builder.Services.AddSingleton<Mailer>();
-builder.Services.AddHttpClient("resend", client => { client.Timeout = TimeSpan.FromSeconds(15); });
+builder.Services.AddHttpClient("resend", client => client.Timeout = TimeSpan.FromSeconds(15));
 
 builder.Services.AddAuthentication(SessionAuthHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthHandler>(SessionAuthHandler.SchemeName, _ => { });
@@ -42,7 +43,7 @@ var app = builder.Build();
 
 // Ensure SQLite schema + seed admin/OAuth client are initialized at startup.
 _ = app.Services.GetRequiredService<AuthDb>();
-Console.WriteLine($"[orbital-auth] listening on http://{settings.Host}:{settings.Port} (issuer={settings.Issuer})");
+Console.WriteLine($"[orbital-auth] listening on http://{settings.Host}:{settings.Port.ToString(CultureInfo.InvariantCulture)} (issuer={settings.Issuer})");
 if (settings.GeneratedPasswordNotice)
 {
     Console.WriteLine($"[orbital-auth] generated initial admin password: {settings.AdminPassword}");
@@ -65,5 +66,3 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
-
-public partial class Program;

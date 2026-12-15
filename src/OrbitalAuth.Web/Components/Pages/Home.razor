@@ -89,7 +89,7 @@
                                     <tr>
                                         <td class="text-body-secondary">@(State.Zh ? "账号状态" : "Account status")</td>
                                         <td>
-                                            <span class="badge-soft @(user.Status == "active" ? "badge-soft-ok" : "badge-soft-err")">
+                                            <span class="badge-soft @(string.Equals(user.Status, "active", StringComparison.Ordinal) ? "badge-soft-ok" : "badge-soft-err")">
                                                 @user.Status.ToUpperInvariant()
                                             </span>
                                         </td>

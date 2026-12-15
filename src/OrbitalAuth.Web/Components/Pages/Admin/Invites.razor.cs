@@ -43,7 +43,7 @@ public partial class Invites : IAsyncDisposable
         try
         {
             await Task.Delay(1800, cts.Token);
-            if (!_disposed && _copiedCode == code)
+            if (!_disposed && string.Equals(_copiedCode, code, StringComparison.Ordinal))
             {
                 _copiedCode = "";
                 StateHasChanged();

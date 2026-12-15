@@ -13,10 +13,10 @@ public partial class BsModal
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? Footer { get; set; }
 
-    private string SizeClass => Size == "sm" ? "modal-sm" : Size == "lg" ? "modal-lg" : "";
+    private string SizeClass => string.Equals(Size, "sm", StringComparison.Ordinal) ? "modal-sm" : string.Equals(Size, "lg", StringComparison.Ordinal) ? "modal-lg" : "";
 
     private Task HandleBackdropClick() => OnClose.InvokeAsync();
 
     private Task HandleKeyDown(KeyboardEventArgs e) =>
-        e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+        string.Equals(e.Key, "Escape", StringComparison.Ordinal) ? OnClose.InvokeAsync() : Task.CompletedTask;
 }

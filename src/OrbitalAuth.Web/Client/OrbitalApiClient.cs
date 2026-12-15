@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.JSInterop;
@@ -130,7 +131,7 @@ public sealed class OrbitalApiClient(IJSRuntime js)
         SendAsync<UserDto>("PUT", "/api/admin/user", new { id, role, status });
 
     public Task<ApiResponse<OkResponse>> DeleteUserAdminAsync(long id) =>
-        SendAsync<OkResponse>("DELETE", $"/api/admin/user?id={id}");
+        SendAsync<OkResponse>("DELETE", $"/api/admin/user?id={id.ToString(CultureInfo.InvariantCulture)}");
 
     public Task<ApiResponse<InviteDto>> CreateInviteAsync(string note, int maxUses, int expiresHours) =>
         SendAsync<InviteDto>("POST", "/api/admin/invites", new

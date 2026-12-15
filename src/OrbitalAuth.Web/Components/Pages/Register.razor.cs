@@ -28,6 +28,7 @@ public partial class Register : IDisposable
     private bool _sendingCode;
     private int _cooldown;
     private CancellationTokenSource? _cooldownCts;
+    private readonly CancellationTokenSource _lifetimeCts = new();
 
     private string LoginHref => string.IsNullOrEmpty(ReturnTo)
         ? "/login"
@@ -55,14 +56,14 @@ public partial class Register : IDisposable
         {
             if (OrbitalAppState.IsAllowedReturnToHost(ReturnTo, out var target))
             {
-                await JS.InvokeVoidAsync("orbitalAuth.redirect", target);
+                await JS.InvokeVoidAsync("orbitalAuth.redirect", _lifetimeCts.Token, target);
                 return;
             }
             Nav.NavigateTo("/");
         }
     }
 
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    private void HandleStateChanged() => _ = InvokeAsync(StateHasChanged);
 
     private async Task SendCodeAsync()
     {
@@ -105,7 +106,7 @@ public partial class Register : IDisposable
             }
             if (!string.IsNullOrEmpty(res.Data?.RedirectUrl))
             {
-                await JS.InvokeVoidAsync("orbitalAuth.redirect", res.Data.RedirectUrl);
+                await JS.InvokeVoidAsync("orbitalAuth.redirect", _lifetimeCts.Token, res.Data.RedirectUrl);
                 return;
             }
             Nav.NavigateTo("/", forceLoad: true);
@@ -146,5 +147,8 @@ public partial class Register : IDisposable
         State.OnChange -= HandleStateChanged;
         _cooldownCts?.Cancel();
         _cooldownCts?.Dispose();
+        _lifetimeCts.Cancel();
+        _lifetimeCts.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

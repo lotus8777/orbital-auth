@@ -70,5 +70,6 @@ public partial class AdminShell : LayoutComponentBase, IDisposable
         _disposed = true;
         State.OnChange -= HandleStateChanged;
         Nav.LocationChanged -= HandleLocationChanged;
+        GC.SuppressFinalize(this);
     }
 }

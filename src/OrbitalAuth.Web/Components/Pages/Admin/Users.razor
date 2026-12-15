@@ -13,7 +13,7 @@
                     </div>
                     <div class="impact-note">
                         <i class="bi bi-info-circle"></i>
-                        <span>@(State.Zh ? $"共 {overview.Users.Count} 个统一身份账号，支持弹窗调整角色或停用" : $"{overview.Users.Count} accounts")</span>
+                        <span>@(State.Zh ? $"共 {overview.Users.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} 个统一身份账号，支持弹窗调整角色或停用" : $"{overview.Users.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} accounts")</span>
                     </div>
                 </div>
             </div>
@@ -51,10 +51,10 @@
                                     }
                                 </td>
                                 <td>
-                                    <span class="badge-soft @(u.Role == "admin" ? "badge-soft-accent" : "badge-soft-muted")">@u.Role</span>
+                                    <span class="badge-soft @(string.Equals(u.Role, "admin", StringComparison.Ordinal) ? "badge-soft-accent" : "badge-soft-muted")">@u.Role</span>
                                 </td>
                                 <td>
-                                    <span class="badge-soft @(u.Status == "active" ? "badge-soft-ok" : "badge-soft-err")">@u.Status</span>
+                                    <span class="badge-soft @(string.Equals(u.Status, "active", StringComparison.Ordinal) ? "badge-soft-ok" : "badge-soft-err")">@u.Status</span>
                                 </td>
                                 <td class="font-mono-num small text-body-secondary">@OrbitalAppState.FormatTs(u.LastLoginAt)</td>
                                 <td class="text-end text-nowrap">
@@ -63,7 +63,7 @@
                                         <i class="bi bi-pencil-square me-1"></i>
                                         @(State.Zh ? "编辑" : "Edit")
                                     </button>
-                                    @if (u.Username != currentUser.Username)
+                                    @if (!string.Equals(u.Username, currentUser.Username, StringComparison.Ordinal))
                                     {
                                         <button type="button"
                                                 @onclick="() => OpenDeleteUserModalAsync(u)"
@@ -80,7 +80,7 @@
         </div>
     }
 
-<BsModal Show="@(_modal == "editUser" && _editUserTarget is not null)" Title="@(State.Zh ? "编辑用户权限与状态" : "Edit User")" Icon="bi-person-gear" OnClose="CloseModalAsync">
+<BsModal Show="@(string.Equals(_modal, "editUser", StringComparison.Ordinal) && _editUserTarget is not null)" Title="@(State.Zh ? "编辑用户权限与状态" : "Edit User")" Icon="bi-person-gear" OnClose="CloseModalAsync">
     @if (_editUserTarget is not null)
     {
         <form @onsubmit="SubmitEditUserAsync" @onsubmit:preventDefault="true">
@@ -116,7 +116,7 @@
     }
 </BsModal>
 
-<BsModal Show="@(_modal == "confirmDelete" && _deleteTarget is not null)" Title="@(State.Zh ? "确认删除" : "Confirm Delete")" Icon="bi-exclamation-triangle" Size="sm" OnClose="CloseModalAsync">
+<BsModal Show="@(string.Equals(_modal, "confirmDelete", StringComparison.Ordinal) && _deleteTarget is not null)" Title="@(State.Zh ? "确认删除" : "Confirm Delete")" Icon="bi-exclamation-triangle" Size="sm" OnClose="CloseModalAsync">
     @if (_deleteTarget is not null)
     {
         <div>

@@ -32,7 +32,7 @@ public partial class ResetPassword : IDisposable
         if (firstRender) await State.EnsureInitializedAsync();
     }
 
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    private void HandleStateChanged() => _ = InvokeAsync(StateHasChanged);
 
     private async Task SendCodeAsync()
     {
@@ -116,5 +116,6 @@ public partial class ResetPassword : IDisposable
         State.OnChange -= HandleStateChanged;
         _cooldownCts?.Cancel();
         _cooldownCts?.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

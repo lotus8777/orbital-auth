@@ -55,7 +55,7 @@
                                 foreach (var inv in overview.Invites)
                                 {
                                     var link = $"{State.Origin}/register?invite={inv.Code}";
-                                    var copied = _copiedCode == inv.Code;
+                                    var copied = string.Equals(_copiedCode, inv.Code, StringComparison.Ordinal);
                                     <tr>
                                         <td class="font-mono-num fw-semibold text-primary">@inv.Code</td>
                                         <td class="font-mono-num">
@@ -89,7 +89,7 @@
             </div>
         }
 
-<BsModal Show="@(_modal == "createInvite")" Title="@(State.Zh ? "新增邀请码" : "Create Invite Code")" Icon="bi-ticket-perforated" OnClose="CloseModalAsync">
+<BsModal Show="@(string.Equals(_modal, "createInvite", StringComparison.Ordinal))" Title="@(State.Zh ? "新增邀请码" : "Create Invite Code")" Icon="bi-ticket-perforated" OnClose="CloseModalAsync">
     <form @onsubmit="SubmitCreateInviteAsync" @onsubmit:preventDefault="true">
         <div class="mb-3">
             <label class="form-label small">@(State.Zh ? "备注（可选）" : "Note (optional)")</label>
@@ -119,7 +119,7 @@
     </form>
 </BsModal>
 
-<BsModal Show="@(_modal == "confirmDelete" && !string.IsNullOrEmpty(_deleteCode))" Title="@(State.Zh ? "确认删除" : "Confirm Delete")" Icon="bi-exclamation-triangle" Size="sm" OnClose="CloseModalAsync">
+<BsModal Show="@(string.Equals(_modal, "confirmDelete", StringComparison.Ordinal) && !string.IsNullOrEmpty(_deleteCode))" Title="@(State.Zh ? "确认删除" : "Confirm Delete")" Icon="bi-exclamation-triangle" Size="sm" OnClose="CloseModalAsync">
     <div>
         <p class="small mb-3">
             @(State.Zh ? "确定要删除 " : "Delete ")

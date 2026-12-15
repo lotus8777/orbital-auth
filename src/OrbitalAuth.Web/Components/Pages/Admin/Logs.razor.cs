@@ -20,5 +20,6 @@ public partial class Logs : IDisposable
     {
         _disposed = true;
         State.OnChange -= HandleStateChanged;
+        GC.SuppressFinalize(this);
     }
 }

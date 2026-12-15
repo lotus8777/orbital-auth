@@ -23,7 +23,11 @@ public partial class Home : IDisposable
         }
     }
 
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    private void HandleStateChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => State.OnChange -= HandleStateChanged;
+    public void Dispose()
+    {
+        State.OnChange -= HandleStateChanged;
+        GC.SuppressFinalize(this);
+    }
 }

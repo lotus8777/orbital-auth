@@ -46,28 +46,28 @@
         {
             <div class="vstack gap-4">
                 <div class="g-stat-grid">
-                    <a href="/admin/users" class="g-stat-tile text-decoration-none @(ActiveTab == "users" ? "active" : "")">
+                    <a href="/admin/users" class="g-stat-tile text-decoration-none @(string.Equals(ActiveTab, "users", StringComparison.Ordinal) ? "active" : "")">
                         <div class="g-stat-label">
                             <span>@(State.Zh ? "注册用户总数" : "Total Users")</span>
                             <i class="bi bi-people"></i>
                         </div>
                         <div class="g-stat-val font-mono-num">@(State.AdminOverview is null ? "—" : State.AdminOverview.Users.Count)</div>
                     </a>
-                    <a href="/admin/invites" class="g-stat-tile text-decoration-none @(ActiveTab == "invites" ? "active" : "")">
+                    <a href="/admin/invites" class="g-stat-tile text-decoration-none @(string.Equals(ActiveTab, "invites", StringComparison.Ordinal) ? "active" : "")">
                         <div class="g-stat-label">
                             <span>@(State.Zh ? "邀请码数量" : "Invite Codes")</span>
                             <i class="bi bi-ticket-perforated"></i>
                         </div>
                         <div class="g-stat-val font-mono-num">@(State.AdminOverview is null ? "—" : State.AdminOverview.Invites.Count)</div>
                     </a>
-                    <a href="/admin/clients" class="g-stat-tile text-decoration-none @(ActiveTab == "clients" ? "active" : "")">
+                    <a href="/admin/clients" class="g-stat-tile text-decoration-none @(string.Equals(ActiveTab, "clients", StringComparison.Ordinal) ? "active" : "")">
                         <div class="g-stat-label">
                             <span>@(State.Zh ? "OAuth 接入应用" : "OAuth Clients")</span>
                             <i class="bi bi-app-indicator"></i>
                         </div>
                         <div class="g-stat-val font-mono-num">@(State.AdminOverview is null ? "—" : State.AdminOverview.Clients.Count)</div>
                     </a>
-                    <a href="/admin/settings" class="g-stat-tile text-decoration-none @(ActiveTab == "settings" ? "active" : "")">
+                    <a href="/admin/settings" class="g-stat-tile text-decoration-none @(string.Equals(ActiveTab, "settings", StringComparison.Ordinal) ? "active" : "")">
                         <div class="g-stat-label">
                             <span>@(State.Zh ? "Resend 邮件服务" : "Resend Mailer")</span>
                             <i class="bi bi-envelope-check"></i>

@@ -23,17 +23,17 @@ public partial class ProfileModals
 
     protected override async Task OnParametersSetAsync()
     {
-        if (Mode != _lastMode)
+        if (!string.Equals(Mode, _lastMode, StringComparison.Ordinal))
         {
             _lastMode = Mode;
             _modalErr = "";
             _modalBusy = false;
-            if (Mode == "editProfile" && State.User is { } u)
+            if (string.Equals(Mode, "editProfile", StringComparison.Ordinal) && State.User is { } u)
             {
                 _profName = string.IsNullOrEmpty(u.DisplayName) ? u.Username : u.DisplayName;
                 _profEmail = u.Email;
             }
-            else if (Mode == "changePassword")
+            else if (string.Equals(Mode, "changePassword", StringComparison.Ordinal))
             {
                 _oldPw = "";
                 _newPw = "";

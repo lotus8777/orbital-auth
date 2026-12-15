@@ -53,7 +53,7 @@
                             {
                                 foreach (var c in overview.Clients)
                                 {
-                                    var secCopied = _copiedClientId == c.ClientId;
+                                    var secCopied = string.Equals(_copiedClientId, c.ClientId, StringComparison.Ordinal);
                                     <tr>
                                         <td class="fw-semibold">@c.Name</td>
                                         <td class="font-mono-num small text-primary">@c.ClientId</td>
@@ -85,7 +85,7 @@
             </div>
         }
 
-<BsModal Show="@(_modal == "createClient")" Title="@(State.Zh ? "新增 OAuth2 / OIDC 应用" : "Add OAuth Client")" Icon="bi-app-indicator" OnClose="CloseModalAsync">
+<BsModal Show="@(string.Equals(_modal, "createClient", StringComparison.Ordinal))" Title="@(State.Zh ? "新增 OAuth2 / OIDC 应用" : "Add OAuth Client")" Icon="bi-app-indicator" OnClose="CloseModalAsync">
     <form @onsubmit="SubmitCreateClientAsync" @onsubmit:preventDefault="true">
         <div class="mb-3">
             <label class="form-label small">@(State.Zh ? "应用名称" : "Application Name")</label>
@@ -109,7 +109,7 @@
     </form>
 </BsModal>
 
-<BsModal Show="@(_modal == "confirmDelete" && _deleteTarget is not null)" Title="@(State.Zh ? "确认删除" : "Confirm Delete")" Icon="bi-exclamation-triangle" Size="sm" OnClose="CloseModalAsync">
+<BsModal Show="@(string.Equals(_modal, "confirmDelete", StringComparison.Ordinal) && _deleteTarget is not null)" Title="@(State.Zh ? "确认删除" : "Confirm Delete")" Icon="bi-exclamation-triangle" Size="sm" OnClose="CloseModalAsync">
     @if (_deleteTarget is not null)
     {
         <div>

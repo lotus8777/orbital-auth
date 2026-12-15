@@ -46,7 +46,7 @@
                            class="form-control font-mono-num" required />
                 </div>
                 <img class="cap-img"
-                     src="/api/captcha?t=@_captchaNonce"
+                     src="/api/captcha?t=@_captchaNonce.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                      alt="@(State.Zh ? "验证码" : "Captcha")"
                      title="@(State.Zh ? "点击刷新验证码" : "Click to refresh captcha")"
                      @onclick="RefreshCaptcha" />
@@ -55,7 +55,7 @@
                 @(State.Zh ? "登录" : "Log In")
             </button>
             <div class="text-center mt-3">
-                @if (State.Config.RegistrationMode != "closed")
+                @if (!string.Equals(State.Config.RegistrationMode, "closed", StringComparison.Ordinal))
                 {
                     <a href="@RegisterHref" class="btn btn-link auth-link p-0 align-baseline">
                         @(State.Zh ? "注册账号" : "Create Account")

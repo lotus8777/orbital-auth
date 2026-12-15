@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 
@@ -80,7 +81,7 @@ public sealed partial class AuthDb : IDisposable
         cmd.Transaction = _tx;
         for (var i = 0; i < args.Length; i++)
         {
-            cmd.Parameters.AddWithValue($"@p{i}", args[i] ?? DBNull.Value);
+            cmd.Parameters.AddWithValue($"@p{i.ToString(CultureInfo.InvariantCulture)}", args[i] ?? DBNull.Value);
         }
         return cmd;
     }
@@ -315,7 +316,7 @@ public sealed partial class AuthDb : IDisposable
                 cfg.GetValueOrDefault("site_title", "1x2y ID"),
                 cfg.GetValueOrDefault("site_subtitle", "Unified Identity & SSO Hub"),
                 cfg.GetValueOrDefault("registration_mode", "invite"),
-                cfg.GetValueOrDefault("require_email_verify", "1") == "1",
+                string.Equals(cfg.GetValueOrDefault("require_email_verify", "1"), "1", StringComparison.Ordinal),
                 emailEnabled);
         }
     }
@@ -354,9 +355,9 @@ public sealed partial class AuthDb : IDisposable
         var now = Now();
         return InTx(() =>
         {
-            if (purpose == "register")
+            if (string.Equals(purpose, "register", StringComparison.Ordinal))
             {
-                if (GetConfig().RegistrationMode == "closed") throw new AuthForbiddenException("当前已关闭新用户注册");
+                if (string.Equals(GetConfig().RegistrationMode, "closed", StringComparison.Ordinal)) throw new AuthForbiddenException("当前已关闭新用户注册");
                 if (One("SELECT id FROM users WHERE email = @p0", email) is not null)
                     throw new AuthValidationException("该邮箱已注册");
             }
@@ -364,7 +365,7 @@ public sealed partial class AuthDb : IDisposable
             {
                 var user = One("SELECT id, status FROM users WHERE email = @p0", email)
                     ?? throw new AuthValidationException("该邮箱未注册任何账号");
-                if (user.S("status") != "active") throw new AuthForbiddenException("账号已被禁用");
+                if (!string.Equals(user.S("status"), "active", StringComparison.Ordinal)) throw new AuthForbiddenException("账号已被禁用");
             }
 
             var recent = One("""
@@ -375,7 +376,7 @@ public sealed partial class AuthDb : IDisposable
             if (recent is not null)
             {
                 var waitSec = Math.Max(1, (int)(cooldownSec - (now - recent.D("created_at"))));
-                throw new AuthValidationException($"发送过于频繁，请 {waitSec} 秒后再试");
+                throw new AuthValidationException($"发送过于频繁，请 {waitSec.ToString(CultureInfo.InvariantCulture)} 秒后再试");
             }
 
             var code = Tokens.Below(1_000_000).ToString("D6");
@@ -423,9 +424,9 @@ public sealed partial class AuthDb : IDisposable
         {
             var cfg = GetConfig();
             var mode = cfg.RegistrationMode;
-            if (mode == "closed") throw new AuthForbiddenException("Registration is currently closed");
+            if (string.Equals(mode, "closed", StringComparison.Ordinal)) throw new AuthForbiddenException("Registration is currently closed");
 
-            if (mode == "invite")
+            if (string.Equals(mode, "invite", StringComparison.Ordinal))
             {
                 if (inviteCode.Length == 0) throw new AuthForbiddenException("Invite code is required");
                 var inv = One("SELECT * FROM invites WHERE code = @p0 COLLATE NOCASE", inviteCode)
@@ -442,7 +443,7 @@ public sealed partial class AuthDb : IDisposable
             var requireVerify = enforceEmailVerify && cfg.RequireEmailVerify;
             if (requireVerify) ConsumeEmailCodeLocked(email, "register", emailCode, now);
 
-            if (mode == "invite")
+            if (string.Equals(mode, "invite", StringComparison.Ordinal))
                 Exec("UPDATE invites SET uses = uses + 1 WHERE code = @p0 COLLATE NOCASE", inviteCode);
 
             Exec("""
@@ -467,7 +468,7 @@ public sealed partial class AuthDb : IDisposable
         {
             var row = One("SELECT * FROM users WHERE email = @p0", email)
                 ?? throw new AuthValidationException("该邮箱未注册任何账号");
-            if (row.S("status") != "active") throw new AuthForbiddenException("账号已被禁用");
+            if (!string.Equals(row.S("status"), "active", StringComparison.Ordinal)) throw new AuthForbiddenException("账号已被禁用");
 
             ConsumeEmailCodeLocked(email, "reset", code, now);
             Exec("UPDATE users SET password_hash = @p0, email_verified = 1 WHERE id = @p1",
@@ -488,7 +489,7 @@ public sealed partial class AuthDb : IDisposable
         {
             var row = One("SELECT * FROM users WHERE username = @p0 OR email = @p1 LIMIT 1", login, login.ToLowerInvariant());
             if (row is null || !PasswordHasher.Verify(password, row.S("password_hash"))) return null;
-            if (row.S("status") != "active") throw new AuthForbiddenException("Account is disabled");
+            if (!string.Equals(row.S("status"), "active", StringComparison.Ordinal)) throw new AuthForbiddenException("Account is disabled");
 
             var rawToken = Tokens.UrlSafe(36);
             return InTx(() =>
@@ -592,7 +593,7 @@ public sealed partial class AuthDb : IDisposable
                 INSERT INTO invites (code, created_by, max_uses, uses, expires_at, note, created_at)
                 VALUES (@p0, @p1, @p2, 0, @p3, @p4, @p5)
                 """, code, actor, Math.Max(0, maxUses), exp, note, now);
-            Audit(actor, "create_invite", $"{code} max={maxUses}", ip);
+            Audit(actor, "create_invite", $"{code} max={maxUses.ToString(CultureInfo.InvariantCulture)}", ip);
             return InviteDtoFrom(One("SELECT * FROM invites WHERE code = @p0", code)!);
         });
     }
@@ -615,7 +616,7 @@ public sealed partial class AuthDb : IDisposable
             var row = One("SELECT * FROM users WHERE id = @p0", userId);
             if (row is null) return null;
             Exec("UPDATE users SET role = @p0, status = @p1 WHERE id = @p2", role, status, userId);
-            if (status == "disabled") Exec("DELETE FROM sessions WHERE user_id = @p0", userId);
+            if (string.Equals(status, "disabled", StringComparison.Ordinal)) Exec("DELETE FROM sessions WHERE user_id = @p0", userId);
             Audit(actor, "update_user", $"{row.S("username")} role={role} status={status}", ip);
             return UserDtoFrom(One("SELECT * FROM users WHERE id = @p0", userId)!);
         });
@@ -624,7 +625,7 @@ public sealed partial class AuthDb : IDisposable
     public bool DeleteUserAdmin(string actor, long userId, string ip = "") => InTx(() =>
     {
         var row = One("SELECT username, role FROM users WHERE id = @p0", userId);
-        if (row is null || row.S("username") == actor) return false;
+        if (row is null || string.Equals(row.S("username"), actor, StringComparison.Ordinal)) return false;
         Exec("DELETE FROM sessions WHERE user_id = @p0", userId);
         Exec("DELETE FROM oauth_tokens WHERE user_id = @p0", userId);
         var n = Exec("DELETE FROM users WHERE id = @p0", userId);
@@ -673,11 +674,11 @@ public sealed partial class AuthDb : IDisposable
     public bool IsAllowedRedirect(string? url)
     {
         if (string.IsNullOrEmpty(url)) return false;
-        if (url.StartsWith('/') && !url.StartsWith("//")) return true;
+        if (url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal)) return true;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed)) return false;
-        if (parsed.Scheme != "https" || string.IsNullOrEmpty(parsed.Authority)) return false;
+        if (!string.Equals(parsed.Scheme, "https", StringComparison.Ordinal) || string.IsNullOrEmpty(parsed.Authority)) return false;
         var host = parsed.Host.ToLowerInvariant();
-        if (host == "1x2y.uk" || host.EndsWith(".1x2y.uk", StringComparison.Ordinal)) return true;
+        if (string.Equals(host, "1x2y.uk", StringComparison.Ordinal) || host.EndsWith(".1x2y.uk", StringComparison.Ordinal)) return true;
         lock (_gate)
         {
             foreach (var c in All("SELECT redirect_uris FROM oauth_clients"))
@@ -717,17 +718,17 @@ public sealed partial class AuthDb : IDisposable
         return InTx(() =>
         {
             var client = One("SELECT * FROM oauth_clients WHERE client_id = @p0", clientId);
-            if (client is null || client.S("client_secret") != clientSecret)
+            if (client is null || !string.Equals(client.S("client_secret"), clientSecret, StringComparison.Ordinal))
                 throw new AuthForbiddenException("Invalid client credentials");
             var row = One("SELECT * FROM oauth_codes WHERE code = @p0", code);
-            if (row is null || row.L("used") != 0 || row.D("expires_at") < now || row.S("client_id") != clientId)
+            if (row is null || row.L("used") != 0 || row.D("expires_at") < now || !string.Equals(row.S("client_id"), clientId, StringComparison.Ordinal))
                 throw new AuthForbiddenException("Invalid or expired authorization code");
-            if (redirectUri.Length > 0 && row.S("redirect_uri") != redirectUri)
+            if (redirectUri.Length > 0 && !string.Equals(row.S("redirect_uri"), redirectUri, StringComparison.Ordinal))
                 throw new AuthForbiddenException("redirect_uri mismatch");
             Exec("UPDATE oauth_codes SET used = 1 WHERE code = @p0", code);
 
             var user = One("SELECT * FROM users WHERE id = @p0", row.L("user_id"));
-            if (user is null || user.S("status") != "active") throw new AuthForbiddenException("User inactive");
+            if (user is null || !string.Equals(user.S("status"), "active", StringComparison.Ordinal)) throw new AuthForbiddenException("User inactive");
 
             var accessToken = Tokens.UrlSafe(32);
             Exec("""
@@ -788,5 +789,6 @@ public sealed partial class AuthDb : IDisposable
         {
             _conn.Dispose();
         }
+        GC.SuppressFinalize(this);
     }
 }

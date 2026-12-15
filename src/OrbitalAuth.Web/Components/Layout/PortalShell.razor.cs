@@ -21,11 +21,15 @@ public partial class PortalShell : IDisposable
 
     protected override void OnInitialized() => State.OnChange += HandleStateChanged;
 
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    private void HandleStateChanged() => _ = InvokeAsync(StateHasChanged);
 
     public void OpenEditProfile() => _profileModal = "editProfile";
 
     public void OpenChangePassword() => _profileModal = "changePassword";
 
-    public void Dispose() => State.OnChange -= HandleStateChanged;
+    public void Dispose()
+    {
+        State.OnChange -= HandleStateChanged;
+        GC.SuppressFinalize(this);
+    }
 }

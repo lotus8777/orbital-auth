@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -59,7 +60,7 @@ public sealed class Mailer(IHttpClientFactory httpFactory, AuthSettings settings
                 {
                     // keep raw body
                 }
-                throw new MailException($"Resend API 错误 (HTTP {(int)resp.StatusCode}): {detail}");
+                throw new MailException($"Resend API 错误 (HTTP {((int)resp.StatusCode).ToString(CultureInfo.InvariantCulture)}): {detail}");
             }
 
             try
@@ -80,7 +81,7 @@ public sealed class Mailer(IHttpClientFactory httpFactory, AuthSettings settings
         int expiresMinutes = 10)
     {
         string actionLabel, subject, hint;
-        if (purpose == "reset")
+        if (string.Equals(purpose, "reset", StringComparison.Ordinal))
         {
             actionLabel = "重置登录密码";
             subject = $"[{siteTitle}] 密码重置验证码：{code}";
@@ -104,12 +105,12 @@ public sealed class Mailer(IHttpClientFactory httpFactory, AuthSettings settings
                 <div style="background:#0b1220;border:1px dashed #38bdf8;border-radius:10px;padding:18px;text-align:center;margin-bottom:20px;">
                   <div style="font-size:32px;font-weight:700;letter-spacing:0.28em;color:#f8fafc;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">{E(code)}</div>
                 </div>
-                <p style="margin:0;font-size:12px;color:#6b7280;">验证码有效期为 {expiresMinutes} 分钟，请勿泄露给他人。</p>
+                <p style="margin:0;font-size:12px;color:#6b7280;">验证码有效期为 {expiresMinutes.ToString(CultureInfo.InvariantCulture)} 分钟，请勿泄露给他人。</p>
               </div>
             </body>
             </html>
             """;
-        var text = $"[{siteTitle}] {actionLabel}\n\n您的验证码是：{code}\n有效期 {expiresMinutes} 分钟。{hint}";
+        var text = $"[{siteTitle}] {actionLabel}\n\n您的验证码是：{code}\n有效期 {expiresMinutes.ToString(CultureInfo.InvariantCulture)} 分钟。{hint}";
         return (subject, html, text);
     }
 

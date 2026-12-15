@@ -11,7 +11,7 @@ public sealed class OrbitalAppState(OrbitalApiClient api, IJSRuntime js, Navigat
 {
     public bool Dark { get; private set; } = true;
     public string Lang { get; private set; } = "zh";
-    public bool Zh => Lang == "zh";
+    public bool Zh => string.Equals(Lang, "zh", StringComparison.Ordinal);
 
     public AuthConfig Config { get; private set; } = new("1x2y ID", "Unified Identity & SSO Hub", "invite", true, false);
     public UserDto? User { get; private set; }
@@ -44,7 +44,7 @@ public sealed class OrbitalAppState(OrbitalApiClient api, IJSRuntime js, Navigat
         Notice = msg;
         NotifyChanged();
         await Task.Delay(4500);
-        if (Notice == msg)
+        if (string.Equals(Notice, msg, StringComparison.Ordinal))
         {
             Notice = "";
             NotifyChanged();
@@ -154,7 +154,7 @@ public sealed class OrbitalAppState(OrbitalApiClient api, IJSRuntime js, Navigat
         var ret = ApiEndpoints.NormalizeReturnTo(raw);
         if (string.IsNullOrEmpty(ret)) return false;
         if (!Uri.TryCreate(ret, UriKind.Absolute, out var uri)) return false;
-        if (uri.Scheme != "https") return false;
+        if (!string.Equals(uri.Scheme, "https", StringComparison.Ordinal)) return false;
         if (uri.Host.Equals("1x2y.uk", StringComparison.OrdinalIgnoreCase) ||
             uri.Host.EndsWith(".1x2y.uk", StringComparison.OrdinalIgnoreCase))
         {

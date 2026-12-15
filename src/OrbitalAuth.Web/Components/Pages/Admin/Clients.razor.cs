@@ -43,7 +43,7 @@ public partial class Clients : IAsyncDisposable
         try
         {
             await Task.Delay(1800, cts.Token);
-            if (!_disposed && _copiedClientId == clientId)
+            if (!_disposed && string.Equals(_copiedClientId, clientId, StringComparison.Ordinal))
             {
                 _copiedClientId = "";
                 StateHasChanged();

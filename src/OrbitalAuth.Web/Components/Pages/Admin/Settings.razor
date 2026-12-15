@@ -59,11 +59,11 @@
                             <tr>
                                 <td class="text-body-secondary">@(State.Zh ? "注册策略" : "Registration Mode")</td>
                                 <td>
-                                    @if (overview.Config.RegistrationMode == "open")
+                                    @if (string.Equals(overview.Config.RegistrationMode, "open", StringComparison.Ordinal))
                                     {
                                         <span class="badge-soft badge-soft-ok"><i class="bi bi-unlock"></i>@(State.Zh ? "开放注册" : "OPEN")</span>
                                     }
-                                    else if (overview.Config.RegistrationMode == "invite")
+                                    else if (string.Equals(overview.Config.RegistrationMode, "invite", StringComparison.Ordinal))
                                     {
                                         <span class="badge-soft badge-soft-accent"><i class="bi bi-ticket-perforated"></i>@(State.Zh ? "邀请码注册" : "INVITE")</span>
                                     }
@@ -105,7 +105,7 @@
             </div>
         }
 
-<BsModal Show="@(_modal == "editSettings")" Title="@(State.Zh ? "修改全局配置" : "Edit Global Settings")" Icon="bi-sliders" OnClose="CloseModalAsync">
+<BsModal Show="@(string.Equals(_modal, "editSettings", StringComparison.Ordinal))" Title="@(State.Zh ? "修改全局配置" : "Edit Global Settings")" Icon="bi-sliders" OnClose="CloseModalAsync">
     <form @onsubmit="SubmitEditSettingsAsync" @onsubmit:preventDefault="true">
         <div class="mb-3">
             <label class="form-label small">@(State.Zh ? "站点标题" : "Site Title")</label>
@@ -142,7 +142,7 @@
     </form>
 </BsModal>
 
-<BsModal Show="@(_modal == "testEmail")" Title="@(State.Zh ? "发送 Resend 测试邮件" : "Send Resend Test Email")" Icon="bi-send" OnClose="CloseModalAsync">
+<BsModal Show="@(string.Equals(_modal, "testEmail", StringComparison.Ordinal))" Title="@(State.Zh ? "发送 Resend 测试邮件" : "Send Resend Test Email")" Icon="bi-send" OnClose="CloseModalAsync">
     <form @onsubmit="SubmitTestEmailAsync" @onsubmit:preventDefault="true">
         <div class="mb-3">
             <label class="form-label small">@(State.Zh ? "收件电子邮箱" : "Recipient Email")</label>

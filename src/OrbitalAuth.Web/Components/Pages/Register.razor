@@ -21,7 +21,7 @@
         {
             <div class="alert alert-danger py-2 small">@_err</div>
         }
-        @if (State.Config.RegistrationMode == "closed")
+        @if (string.Equals(State.Config.RegistrationMode, "closed", StringComparison.Ordinal))
         {
             <div class="alert alert-danger py-2 small mb-3">
                 @(State.Zh
@@ -58,7 +58,7 @@
                                 disabled="@(_sendingCode || _cooldown > 0 || string.IsNullOrWhiteSpace(_email))"
                                 @onclick="SendCodeAsync"
                                 class="btn auth-code-btn">
-                            @(_cooldown > 0 ? $"{_cooldown}s" : State.Zh ? "发送验证码" : "Send Code")
+                            @(_cooldown > 0 ? $"{_cooldown.ToString(System.Globalization.CultureInfo.InvariantCulture)}s" : State.Zh ? "发送验证码" : "Send Code")
                         </button>
                     </div>
                 }
@@ -75,7 +75,7 @@
                            placeholder="@(State.Zh ? "密码（至少 6 位）" : "Password (min 6 chars)")"
                            class="form-control" autocomplete="new-password" required />
                 </div>
-                @if (State.Config.RegistrationMode == "invite")
+                @if (string.Equals(State.Config.RegistrationMode, "invite", StringComparison.Ordinal))
                 {
                     <div class="input-group mb-3">
                         <span class="input-group-text"><i class="bi bi-key"></i></span>

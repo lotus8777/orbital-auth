@@ -59,18 +59,18 @@ public sealed class CaptchaService(AuthSettings settings)
         sb.Append("<rect width=\"120\" height=\"44\" fill=\"#f4f6fa\"/>");
         for (var i = 0; i < 4; i++)
         {
-            sb.Append($"<line x1=\"{Tokens.Below(120)}\" y1=\"{Tokens.Below(44)}\" x2=\"{Tokens.Below(120)}\" y2=\"{Tokens.Below(44)}\" stroke=\"{C()}\" stroke-width=\"1\" opacity=\"0.45\"/>");
+            sb.Append(FormattableString.Invariant($"<line x1=\"{Tokens.Below(120)}\" y1=\"{Tokens.Below(44)}\" x2=\"{Tokens.Below(120)}\" y2=\"{Tokens.Below(44)}\" stroke=\"{C()}\" stroke-width=\"1\" opacity=\"0.45\"/>"));
         }
         for (var i = 0; i < code.Length; i++)
         {
             var x = 14 + i * 26;
             var y = 30 + Tokens.Below(7) - 3;
             var rot = Tokens.Below(41) - 20;
-            sb.Append($"<text x=\"{x}\" y=\"{y}\" font-family=\"monospace\" font-size=\"24\" font-weight=\"bold\" fill=\"{C()}\" transform=\"rotate({rot} {x} {y})\">{code[i]}</text>");
+            sb.Append(FormattableString.Invariant($"<text x=\"{x}\" y=\"{y}\" font-family=\"monospace\" font-size=\"24\" font-weight=\"bold\" fill=\"{C()}\" transform=\"rotate({rot} {x} {y})\">{code[i]}</text>"));
         }
         for (var i = 0; i < 24; i++)
         {
-            sb.Append($"<circle cx=\"{Tokens.Below(120)}\" cy=\"{Tokens.Below(44)}\" r=\"1\" fill=\"{C()}\" opacity=\"0.5\"/>");
+            sb.Append(FormattableString.Invariant($"<circle cx=\"{Tokens.Below(120)}\" cy=\"{Tokens.Below(44)}\" r=\"1\" fill=\"{C()}\" opacity=\"0.5\"/>"));
         }
         sb.Append("</svg>");
         return sb.ToString();
