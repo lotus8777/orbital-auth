@@ -1,0 +1,55 @@
+@page "/admin/logs"
+
+<PageTitle>@($"{State.Config.SiteTitle} · {(State.Zh ? "审计日志" : "Audit Logs")}")</PageTitle>
+
+@if (State.AdminOverview is { } overview)
+{
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="fw-semibold d-flex align-items-center gap-2">
+                        <i class="bi bi-journal-text text-primary"></i>
+                        <span>@(State.Zh ? "最近审计日志" : "Recent Audit Logs")</span>
+                    </div>
+                    <div class="impact-note">
+                        <i class="bi bi-info-circle"></i>
+                        <span>@(State.Zh ? "记录登录、注册、配置变更与密码重置事件（最多展示 40 条）" : "Latest 40 authentication & admin events")</span>
+                    </div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>@(State.Zh ? "时间" : "Time")</th>
+                            <th>@(State.Zh ? "操作者" : "Actor")</th>
+                            <th>@(State.Zh ? "事件" : "Action")</th>
+                            <th>@(State.Zh ? "详情" : "Detail")</th>
+                            <th>IP</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (overview.AuditLogs.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-body-secondary">@(State.Zh ? "暂无日志" : "No logs")</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var log in overview.AuditLogs)
+                            {
+                                <tr>
+                                    <td class="font-mono-num small text-body-secondary text-nowrap">@OrbitalAppState.FormatTs(log.Ts)</td>
+                                    <td class="font-mono-num small fw-semibold">@log.Actor</td>
+                                    <td><span class="badge-soft badge-soft-accent font-mono-num">@log.Action</span></td>
+                                    <td class="font-mono-num small">@(string.IsNullOrEmpty(log.Detail) ? "-" : log.Detail)</td>
+                                    <td class="font-mono-num small text-body-secondary">@(string.IsNullOrEmpty(log.Ip) ? "-" : log.Ip)</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }

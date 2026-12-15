@@ -14,6 +14,8 @@ public partial class PortalShell : IDisposable
     [Parameter] public RenderFragment? HeroContent { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    private AdminOverview? EffectiveOverview => Overview ?? State.AdminOverview;
+
     private bool _userMenuOpen;
     private string? _profileModal;
 

@@ -107,6 +107,30 @@ public class ApiIntegrationTests : IDisposable
         var home = await client.GetAsync("/");
         Assert.Equal(HttpStatusCode.OK, home.StatusCode);
 
+        // Split admin pages render Blazor app & legacy /admin redirects cleanly
+        foreach (var path in new[] { "/admin/settings", "/admin/users", "/admin/invites", "/admin/clients", "/admin/logs" })
+        {
+            var resp = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        }
+
+        using var noRedirectClient = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = true,
+        });
+        var adminRoot = await noRedirectClient.GetAsync("/admin");
+        Assert.Equal(HttpStatusCode.Found, adminRoot.StatusCode);
+        Assert.EndsWith("/admin/settings", adminRoot.Headers.Location?.ToString());
+
+        var adminLegacyUsers = await noRedirectClient.GetAsync("/admin?tab=Users");
+        Assert.Equal(HttpStatusCode.Found, adminLegacyUsers.StatusCode);
+        Assert.EndsWith("/admin/users", adminLegacyUsers.Headers.Location?.ToString());
+
+        var adminUnknown = await noRedirectClient.GetAsync("/admin/unknown");
+        Assert.Equal(HttpStatusCode.Found, adminUnknown.StatusCode);
+        Assert.EndsWith("/admin/settings", adminUnknown.Headers.Location?.ToString());
+
         // Config
         var cfg = await client.GetFromJsonAsync<JsonElement>("/api/config");
         Assert.Equal("1x2y ID", cfg.GetProperty("site_title").GetString());

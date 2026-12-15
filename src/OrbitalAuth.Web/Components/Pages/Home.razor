@@ -31,7 +31,7 @@
                     </button>
                     @if (heroUser.IsAdmin)
                     {
-                        <a href="/admin?tab=users" class="btn btn-amd-cyan px-4 py-2 d-inline-flex align-items-center gap-2">
+                        <a href="/admin/users" class="btn btn-amd-cyan px-4 py-2 d-inline-flex align-items-center gap-2">
                             <i class="bi bi-shield-lock"></i>
                             <span>@(State.Zh ? "管理控制台" : "Admin Console")</span>
                         </a>
@@ -211,7 +211,7 @@
                             </button>
                             @if (user.IsAdmin)
                             {
-                                <a href="/admin?tab=users"
+                                <a href="/admin/users"
                                    class="btn btn-amd-gold-outline text-start d-flex align-items-center justify-content-between">
                                     <span>@(State.Zh ? "打开管理控制台" : "Open Admin Console")</span>
                                     <i class="bi bi-shield-lock"></i>

@@ -1,0 +1,134 @@
+@page "/admin/clients"
+
+<PageTitle>@($"{State.Config.SiteTitle} · {(State.Zh ? "OAuth 应用" : "OAuth Clients")}")</PageTitle>
+
+<SectionContent SectionName="admin-hero-actions">
+    <button type="button" @onclick="OpenCreateClientModalAsync" class="btn btn-amd-cyan px-3 py-2">
+        <i class="bi bi-plus-lg me-2"></i>
+        @(State.Zh ? "新增应用" : "New Client")
+    </button>
+</SectionContent>
+
+@if (State.AdminOverview is { } overview)
+{
+            <div class="card">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <div class="fw-semibold d-flex align-items-center gap-2">
+                            <i class="bi bi-app-indicator text-primary"></i>
+                            <span>@(State.Zh ? "OAuth2 / OIDC 接入应用" : "OAuth2 / OIDC Clients")</span>
+                        </div>
+                        <div class="impact-note">
+                            <i class="bi bi-info-circle"></i>
+                            <span>@(State.Zh ? "管理第三方 OAuth2 / OIDC 接入凭据与回调白名单" : "Manage OAuth2 client IDs, secrets, and redirect URIs")</span>
+                        </div>
+                    </div>
+                    <button type="button" @onclick="OpenCreateClientModalAsync"
+                            class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>@(State.Zh ? "新增应用" : "New Client")</span>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>@(State.Zh ? "应用名称" : "Name")</th>
+                                <th>Client ID</th>
+                                <th>Client Secret</th>
+                                <th>@(State.Zh ? "回调 URL" : "Redirect URIs")</th>
+                                <th class="text-end">@(State.Zh ? "操作" : "Actions")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (overview.Clients.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-body-secondary">
+                                        @(State.Zh ? "暂无接入应用，点击右上角「新增应用」创建" : "No OAuth clients")
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                foreach (var c in overview.Clients)
+                                {
+                                    var secCopied = _copiedClientId == c.ClientId;
+                                    <tr>
+                                        <td class="fw-semibold">@c.Name</td>
+                                        <td class="font-mono-num small text-primary">@c.ClientId</td>
+                                        <td class="font-mono-num small">
+                                            <span class="me-2">@(c.ClientSecret ?? "-")</span>
+                                            @if (!string.IsNullOrEmpty(c.ClientSecret))
+                                            {
+                                                <button type="button" @onclick="() => CopySecretAsync(c.ClientId, c.ClientSecret!)"
+                                                        class="btn btn-sm btn-outline-secondary py-0 px-1"
+                                                        title="@(State.Zh ? "复制 Secret" : "Copy Secret")">
+                                                    <i class="bi @(secCopied ? "bi-check2 text-success" : "bi-clipboard")"></i>
+                                                </button>
+                                            }
+                                        </td>
+                                        <td class="font-mono-num small text-body-secondary">@c.RedirectUris</td>
+                                        <td class="text-end">
+                                            <button type="button"
+                                                    @onclick="() => OpenDeleteClientModalAsync(c)"
+                                                    class="btn btn-sm btn-outline-danger" title="@(State.Zh ? "删除应用" : "Delete Client")">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+<BsModal Show="@(_modal == "createClient")" Title="@(State.Zh ? "新增 OAuth2 / OIDC 应用" : "Add OAuth Client")" Icon="bi-app-indicator" OnClose="CloseModalAsync">
+    <form @onsubmit="SubmitCreateClientAsync" @onsubmit:preventDefault="true">
+        <div class="mb-3">
+            <label class="form-label small">@(State.Zh ? "应用名称" : "Application Name")</label>
+            <input type="text" @bind="_clientName" placeholder="@(State.Zh ? "如：VPS Pulse" : "e.g. My App")" class="form-control" required />
+        </div>
+        <div class="mb-3">
+            <label class="form-label small">@(State.Zh ? "回调 URL" : "Redirect URIs")</label>
+            <input type="text" @bind="_clientRedirect" placeholder="https://app.1x2y.uk/callback" class="form-control font-mono-num" required />
+        </div>
+        @if (!string.IsNullOrEmpty(_modalErr))
+        {
+            <div class="alert alert-danger py-2 small">@_modalErr</div>
+        }
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" @onclick="CloseModalAsync" class="btn btn-outline-secondary">@(State.Zh ? "取消" : "Cancel")</button>
+            <button type="submit" disabled="@_modalBusy" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i>
+                @(_modalBusy ? (State.Zh ? "添加中..." : "Creating...") : State.Zh ? "添加应用" : "Add Client")
+            </button>
+        </div>
+    </form>
+</BsModal>
+
+<BsModal Show="@(_modal == "confirmDelete" && _deleteTarget is not null)" Title="@(State.Zh ? "确认删除" : "Confirm Delete")" Icon="bi-exclamation-triangle" Size="sm" OnClose="CloseModalAsync">
+    @if (_deleteTarget is not null)
+    {
+        <div>
+            <p class="small mb-3">
+                @(State.Zh ? "确定要删除 " : "Delete ")
+                <strong class="font-mono-num">@_deleteTarget.Name</strong>
+                @(State.Zh ? " 吗？此操作不可恢复。" : "? This action cannot be undone.")
+            </p>
+            @if (!string.IsNullOrEmpty(_modalErr))
+            {
+                <div class="alert alert-danger py-2 small">@_modalErr</div>
+            }
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" @onclick="CloseModalAsync" class="btn btn-outline-secondary">@(State.Zh ? "取消" : "Cancel")</button>
+                <button type="button" disabled="@_modalBusy" @onclick="SubmitDeleteClientAsync" class="btn btn-danger">
+                    <i class="bi bi-trash me-1"></i>
+                    @(_modalBusy ? (State.Zh ? "删除中..." : "Deleting...") : State.Zh ? "确认删除" : "Delete")
+                </button>
+            </div>
+        </div>
+    }
+</BsModal>

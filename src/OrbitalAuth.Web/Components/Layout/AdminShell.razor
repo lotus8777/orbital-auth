@@ -1,0 +1,112 @@
+@inherits LayoutComponentBase
+
+<PortalShell IsAdminRoute="true" ActiveAdminTab="@ActiveTab" Overview="@State.AdminOverview">
+    <HeroContent>
+        @if (State.Initialized && State.User?.IsAdmin == true)
+        {
+            <div class="amd-hero-panel">
+                <div>
+                    <div class="amd-kicker">1X2Y ADMIN CONSOLE · SYSTEM POLICY</div>
+                    <h1 class="amd-hero-title">@(State.Zh ? "统一身份管理控制台" : "Unified Identity Admin Console")</h1>
+                    <p class="amd-hero-sub">
+                        @(State.Zh
+                            ? "统一管理全局身份策略、用户角色权限、注册邀请码、OAuth2 接入应用与安全审计日志。"
+                            : "Manage global authentication policies, user roles, invite codes, OAuth2 clients, and security audit logs.")
+                    </p>
+                </div>
+                <div class="amd-hero-actions">
+                    <a href="/" class="btn btn-amd-gold-outline px-3 py-2">
+                        <i class="bi bi-person-circle me-2"></i>
+                        @(State.Zh ? "返回个人资料" : "Personal Info")
+                    </a>
+                    @if (State.AdminOverview is not null)
+                    {
+                        <SectionOutlet SectionName="admin-hero-actions" />
+                    }
+                    @if (ActiveTab is "users" or "logs")
+                    {
+                        <a href="/admin/settings" class="btn btn-amd-cyan px-3 py-2">
+                            <i class="bi bi-sliders me-2"></i>
+                            @(State.Zh ? "全局配置" : "Settings")
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </HeroContent>
+    <ChildContent>
+        @if (!State.Initialized || State.User is null || !State.User.IsAdmin)
+        {
+            <div class="text-center py-5 text-body-secondary">
+                <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                <span>@(State.Zh ? "加载中..." : "Loading...")</span>
+            </div>
+        }
+        else
+        {
+            <div class="vstack gap-4">
+                <div class="g-stat-grid">
+                    <a href="/admin/users" class="g-stat-tile text-decoration-none @(ActiveTab == "users" ? "active" : "")">
+                        <div class="g-stat-label">
+                            <span>@(State.Zh ? "注册用户总数" : "Total Users")</span>
+                            <i class="bi bi-people"></i>
+                        </div>
+                        <div class="g-stat-val font-mono-num">@(State.AdminOverview is null ? "—" : State.AdminOverview.Users.Count)</div>
+                    </a>
+                    <a href="/admin/invites" class="g-stat-tile text-decoration-none @(ActiveTab == "invites" ? "active" : "")">
+                        <div class="g-stat-label">
+                            <span>@(State.Zh ? "邀请码数量" : "Invite Codes")</span>
+                            <i class="bi bi-ticket-perforated"></i>
+                        </div>
+                        <div class="g-stat-val font-mono-num">@(State.AdminOverview is null ? "—" : State.AdminOverview.Invites.Count)</div>
+                    </a>
+                    <a href="/admin/clients" class="g-stat-tile text-decoration-none @(ActiveTab == "clients" ? "active" : "")">
+                        <div class="g-stat-label">
+                            <span>@(State.Zh ? "OAuth 接入应用" : "OAuth Clients")</span>
+                            <i class="bi bi-app-indicator"></i>
+                        </div>
+                        <div class="g-stat-val font-mono-num">@(State.AdminOverview is null ? "—" : State.AdminOverview.Clients.Count)</div>
+                    </a>
+                    <a href="/admin/settings" class="g-stat-tile text-decoration-none @(ActiveTab == "settings" ? "active" : "")">
+                        <div class="g-stat-label">
+                            <span>@(State.Zh ? "Resend 邮件服务" : "Resend Mailer")</span>
+                            <i class="bi bi-envelope-check"></i>
+                        </div>
+                        <div class="g-stat-val">
+                            @(State.AdminOverview is null ? "—" : State.AdminOverview.Config.EmailEnabled ? (State.Zh ? "已启用" : "Active") : (State.Zh ? "未配置" : "Off"))
+                        </div>
+                    </a>
+                </div>
+
+                @if (State.AdminOverview is null && !string.IsNullOrEmpty(State.AdminOverviewError))
+                {
+                    <div class="card">
+                        <div class="card-body text-center py-4">
+                            <div class="text-danger mb-3">
+                                <i class="bi bi-exclamation-triangle me-2"></i>
+                                <span>@State.AdminOverviewError</span>
+                            </div>
+                            <button type="button" @onclick="State.RefreshAdminOverviewAsync" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-arrow-clockwise me-1"></i>
+                                @(State.Zh ? "重试" : "Retry")
+                            </button>
+                        </div>
+                    </div>
+                }
+                else if (State.AdminOverview is null)
+                {
+                    <div class="card">
+                        <div class="card-body text-center py-4 text-body-secondary">
+                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                            <span>@(State.Zh ? "正在加载管理数据..." : "Loading admin data...")</span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    @Body
+                }
+            </div>
+        }
+    </ChildContent>
+</PortalShell>

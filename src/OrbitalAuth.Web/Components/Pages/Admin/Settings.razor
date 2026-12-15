@@ -1,0 +1,163 @@
+@page "/admin/settings"
+
+<PageTitle>@($"{State.Config.SiteTitle} · {(State.Zh ? "全局配置" : "Global Settings")}")</PageTitle>
+
+<SectionContent SectionName="admin-hero-actions">
+    <button type="button" @onclick="OpenEditSettingsModalAsync" class="btn btn-amd-cyan px-3 py-2">
+        <i class="bi bi-sliders me-2"></i>
+        @(State.Zh ? "修改全局配置" : "Edit Settings")
+    </button>
+</SectionContent>
+
+@if (State.AdminOverview is { } overview)
+{
+            <div class="card">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <div class="fw-semibold d-flex align-items-center gap-2">
+                            <i class="bi bi-gear text-primary"></i>
+                            <span>@(State.Zh ? "全局配置与邮件服务" : "Global Settings & Email Service")</span>
+                        </div>
+                        <div class="impact-note">
+                            <i class="bi bi-info-circle"></i>
+                            <span>@(State.Zh ? "展示站点标题、注册准入与 Resend 验证开关（全部通过弹窗修改）" : "Site identity, registration policy, and Resend settings")</span>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        @if (overview.Config.EmailEnabled)
+                        {
+                            <button type="button" @onclick="OpenTestEmailModalAsync"
+                                    class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-send"></i>
+                                <span>@(State.Zh ? "发送测试邮件" : "Send Test Email")</span>
+                            </button>
+                        }
+                        <button type="button" @onclick="OpenEditSettingsModalAsync"
+                                class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+                            <i class="bi bi-sliders"></i>
+                            <span>@(State.Zh ? "修改配置" : "Edit Settings")</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th style="width: 260px">@(State.Zh ? "配置项" : "Setting")</th>
+                                <th>@(State.Zh ? "当前值" : "Current Value")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="text-body-secondary">@(State.Zh ? "站点标题" : "Site Title")</td>
+                                <td class="fw-semibold">@overview.Config.SiteTitle</td>
+                            </tr>
+                            <tr>
+                                <td class="text-body-secondary">@(State.Zh ? "站点副标题" : "Site Subtitle")</td>
+                                <td>@overview.Config.SiteSubtitle</td>
+                            </tr>
+                            <tr>
+                                <td class="text-body-secondary">@(State.Zh ? "注册策略" : "Registration Mode")</td>
+                                <td>
+                                    @if (overview.Config.RegistrationMode == "open")
+                                    {
+                                        <span class="badge-soft badge-soft-ok"><i class="bi bi-unlock"></i>@(State.Zh ? "开放注册" : "OPEN")</span>
+                                    }
+                                    else if (overview.Config.RegistrationMode == "invite")
+                                    {
+                                        <span class="badge-soft badge-soft-accent"><i class="bi bi-ticket-perforated"></i>@(State.Zh ? "邀请码注册" : "INVITE")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-soft badge-soft-err"><i class="bi bi-lock"></i>@(State.Zh ? "关闭注册" : "CLOSED")</span>
+                                    }
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="text-body-secondary">@(State.Zh ? "Resend 邮件服务" : "Resend Mail Service")</td>
+                                <td>
+                                    @if (overview.Config.EmailEnabled)
+                                    {
+                                        <span class="badge-soft badge-soft-ok"><i class="bi bi-check-circle"></i>@(State.Zh ? "已启用" : "Enabled")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-soft badge-soft-muted"><i class="bi bi-dash-circle"></i>@(State.Zh ? "未配置" : "Not Configured")</span>
+                                    }
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="text-body-secondary">@(State.Zh ? "注册强制邮箱验证码" : "Require Email Verification")</td>
+                                <td>
+                                    @if (overview.Config.RequireEmailVerify)
+                                    {
+                                        <span class="badge-soft badge-soft-accent"><i class="bi bi-shield-check"></i>@(State.Zh ? "已开启" : "Enabled")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-soft badge-soft-muted"><i class="bi bi-shield"></i>@(State.Zh ? "已关闭" : "Disabled")</span>
+                                    }
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+<BsModal Show="@(_modal == "editSettings")" Title="@(State.Zh ? "修改全局配置" : "Edit Global Settings")" Icon="bi-sliders" OnClose="CloseModalAsync">
+    <form @onsubmit="SubmitEditSettingsAsync" @onsubmit:preventDefault="true">
+        <div class="mb-3">
+            <label class="form-label small">@(State.Zh ? "站点标题" : "Site Title")</label>
+            <input type="text" @bind="_setSiteTitle" class="form-control" required />
+        </div>
+        <div class="mb-3">
+            <label class="form-label small">@(State.Zh ? "站点副标题" : "Site Subtitle")</label>
+            <input type="text" @bind="_setSiteSubtitle" class="form-control" required />
+        </div>
+        <div class="mb-3">
+            <label class="form-label small">@(State.Zh ? "注册策略" : "Registration Mode")</label>
+            <select @bind="_setRegMode" class="form-select">
+                <option value="open">@(State.Zh ? "开放注册 (anyone)" : "Open")</option>
+                <option value="invite">@(State.Zh ? "邀请码注册 (推荐)" : "Invite Only")</option>
+                <option value="closed">@(State.Zh ? "关闭注册" : "Closed")</option>
+            </select>
+        </div>
+        <div class="form-check form-switch mb-3">
+            <input id="switchEmailVerify" type="checkbox" role="switch" @bind="_setReqEmailVerify" class="form-check-input" />
+            <label for="switchEmailVerify" class="form-check-label small">
+                @(State.Zh ? "注册时强制邮箱验证码校验" : "Require email verification code on registration")
+            </label>
+        </div>
+        @if (!string.IsNullOrEmpty(_modalErr))
+        {
+            <div class="alert alert-danger py-2 small">@_modalErr</div>
+        }
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" @onclick="CloseModalAsync" class="btn btn-outline-secondary">@(State.Zh ? "取消" : "Cancel")</button>
+            <button type="submit" disabled="@_modalBusy" class="btn btn-primary">
+                @(_modalBusy ? (State.Zh ? "保存中..." : "Saving...") : State.Zh ? "保存配置" : "Save Settings")
+            </button>
+        </div>
+    </form>
+</BsModal>
+
+<BsModal Show="@(_modal == "testEmail")" Title="@(State.Zh ? "发送 Resend 测试邮件" : "Send Resend Test Email")" Icon="bi-send" OnClose="CloseModalAsync">
+    <form @onsubmit="SubmitTestEmailAsync" @onsubmit:preventDefault="true">
+        <div class="mb-3">
+            <label class="form-label small">@(State.Zh ? "收件电子邮箱" : "Recipient Email")</label>
+            <input type="email" @bind="_testEmailTo" placeholder="hi@1x2y.uk" class="form-control font-mono-num" required />
+        </div>
+        @if (!string.IsNullOrEmpty(_modalErr))
+        {
+            <div class="alert alert-danger py-2 small">@_modalErr</div>
+        }
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" @onclick="CloseModalAsync" class="btn btn-outline-secondary">@(State.Zh ? "取消" : "Cancel")</button>
+            <button type="submit" disabled="@_modalBusy" class="btn btn-success">
+                <i class="bi bi-send me-1"></i>
+                @(_modalBusy ? (State.Zh ? "发送中..." : "Sending...") : State.Zh ? "发送测试邮件" : "Send Test")
+            </button>
+        </div>
+    </form>
+</BsModal>

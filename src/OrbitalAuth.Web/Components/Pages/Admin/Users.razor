@@ -1,0 +1,141 @@
+@page "/admin/users"
+
+<PageTitle>@($"{State.Config.SiteTitle} · {(State.Zh ? "用户管理" : "Users")}")</PageTitle>
+
+@if (State.AdminOverview is { } overview && State.User is { } currentUser)
+{
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="fw-semibold d-flex align-items-center gap-2">
+                        <i class="bi bi-people text-primary"></i>
+                        <span>@(State.Zh ? "用户列表" : "Users")</span>
+                    </div>
+                    <div class="impact-note">
+                        <i class="bi bi-info-circle"></i>
+                        <span>@(State.Zh ? $"共 {overview.Users.Count} 个统一身份账号，支持弹窗调整角色或停用" : $"{overview.Users.Count} accounts")</span>
+                    </div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>@(State.Zh ? "用户名" : "Username")</th>
+                            <th>@(State.Zh ? "显示昵称" : "Display Name")</th>
+                            <th>@(State.Zh ? "邮箱" : "Email")</th>
+                            <th>@(State.Zh ? "邮箱状态" : "Verified")</th>
+                            <th>@(State.Zh ? "角色" : "Role")</th>
+                            <th>@(State.Zh ? "状态" : "Status")</th>
+                            <th>@(State.Zh ? "最近登录" : "Last Login")</th>
+                            <th class="text-end">@(State.Zh ? "操作" : "Actions")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in overview.Users)
+                        {
+                            <tr>
+                                <td class="font-mono-num text-body-secondary">@u.Id</td>
+                                <td class="font-mono-num fw-semibold">@u.Username</td>
+                                <td>@u.DisplayName</td>
+                                <td class="font-mono-num small">@u.Email</td>
+                                <td>
+                                    @if (u.EmailVerified)
+                                    {
+                                        <span class="badge-soft badge-soft-ok"><i class="bi bi-check-circle"></i>@(State.Zh ? "已验证" : "Verified")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-soft badge-soft-muted">@(State.Zh ? "未验证" : "Unverified")</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge-soft @(u.Role == "admin" ? "badge-soft-accent" : "badge-soft-muted")">@u.Role</span>
+                                </td>
+                                <td>
+                                    <span class="badge-soft @(u.Status == "active" ? "badge-soft-ok" : "badge-soft-err")">@u.Status</span>
+                                </td>
+                                <td class="font-mono-num small text-body-secondary">@OrbitalAppState.FormatTs(u.LastLoginAt)</td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" @onclick="() => OpenEditUserModalAsync(u)"
+                                            class="btn btn-sm btn-outline-primary me-1" title="@(State.Zh ? "编辑用户" : "Edit User")">
+                                        <i class="bi bi-pencil-square me-1"></i>
+                                        @(State.Zh ? "编辑" : "Edit")
+                                    </button>
+                                    @if (u.Username != currentUser.Username)
+                                    {
+                                        <button type="button"
+                                                @onclick="() => OpenDeleteUserModalAsync(u)"
+                                                class="btn btn-sm btn-outline-danger" title="@(State.Zh ? "删除用户" : "Delete User")">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+<BsModal Show="@(_modal == "editUser" && _editUserTarget is not null)" Title="@(State.Zh ? "编辑用户权限与状态" : "Edit User")" Icon="bi-person-gear" OnClose="CloseModalAsync">
+    @if (_editUserTarget is not null)
+    {
+        <form @onsubmit="SubmitEditUserAsync" @onsubmit:preventDefault="true">
+            <div class="mb-3 p-2 border bg-body-tertiary font-mono-num small">
+                <div>@@@_editUserTarget.Username</div>
+                <div class="text-body-secondary">@_editUserTarget.Email</div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small">@(State.Zh ? "角色" : "Role")</label>
+                <select @bind="_editUserRole" class="form-select">
+                    <option value="user">user</option>
+                    <option value="admin">admin</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small">@(State.Zh ? "账号状态" : "Status")</label>
+                <select @bind="_editUserStatus" class="form-select">
+                    <option value="active">active</option>
+                    <option value="disabled">disabled</option>
+                </select>
+            </div>
+            @if (!string.IsNullOrEmpty(_modalErr))
+            {
+                <div class="alert alert-danger py-2 small">@_modalErr</div>
+            }
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" @onclick="CloseModalAsync" class="btn btn-outline-secondary">@(State.Zh ? "取消" : "Cancel")</button>
+                <button type="submit" disabled="@_modalBusy" class="btn btn-primary">
+                    @(_modalBusy ? (State.Zh ? "保存中..." : "Saving...") : State.Zh ? "保存修改" : "Save User")
+                </button>
+            </div>
+        </form>
+    }
+</BsModal>
+
+<BsModal Show="@(_modal == "confirmDelete" && _deleteTarget is not null)" Title="@(State.Zh ? "确认删除" : "Confirm Delete")" Icon="bi-exclamation-triangle" Size="sm" OnClose="CloseModalAsync">
+    @if (_deleteTarget is not null)
+    {
+        <div>
+            <p class="small mb-3">
+                @(State.Zh ? "确定要删除 " : "Delete ")
+                <strong class="font-mono-num">@@@_deleteTarget.Username</strong>
+                @(State.Zh ? " 吗？此操作不可恢复。" : "? This action cannot be undone.")
+            </p>
+            @if (!string.IsNullOrEmpty(_modalErr))
+            {
+                <div class="alert alert-danger py-2 small">@_modalErr</div>
+            }
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" @onclick="CloseModalAsync" class="btn btn-outline-secondary">@(State.Zh ? "取消" : "Cancel")</button>
+                <button type="button" disabled="@_modalBusy" @onclick="SubmitDeleteUserAsync" class="btn btn-danger">
+                    <i class="bi bi-trash me-1"></i>
+                    @(_modalBusy ? (State.Zh ? "删除中..." : "Deleting...") : State.Zh ? "确认删除" : "Delete")
+                </button>
+            </div>
+        </div>
+    }
+</BsModal>

@@ -15,6 +15,8 @@ public sealed class OrbitalAppState(OrbitalApiClient api, IJSRuntime js, Navigat
 
     public AuthConfig Config { get; private set; } = new("1x2y ID", "Unified Identity & SSO Hub", "invite", true, false);
     public UserDto? User { get; private set; }
+    public AdminOverview? AdminOverview { get; private set; }
+    public string? AdminOverviewError { get; private set; }
     public bool Initialized { get; private set; }
     public string Origin { get; private set; } = "";
     public string Notice { get; private set; } = "";
@@ -76,12 +78,43 @@ public sealed class OrbitalAppState(OrbitalApiClient api, IJSRuntime js, Navigat
         {
             User = me.User;
         }
+        else if (meTask.Result.Status == 401)
+        {
+            User = null;
+            AdminOverview = null;
+        }
         NotifyChanged();
     }
 
     public void ApplyConfig(AuthConfig cfg)
     {
         Config = cfg;
+        if (AdminOverview is not null)
+        {
+            AdminOverview = AdminOverview with { Config = cfg };
+        }
+        NotifyChanged();
+    }
+
+    public async Task RefreshAdminOverviewAsync()
+    {
+        AdminOverviewError = null;
+        var res = await api.GetAdminOverviewAsync();
+        if (res.Ok && res.Data is not null)
+        {
+            AdminOverview = res.Data;
+            NotifyChanged();
+            return;
+        }
+        if (res.Status == 401)
+        {
+            User = null;
+            AdminOverview = null;
+            NotifyChanged();
+            nav.NavigateTo("/login");
+            return;
+        }
+        AdminOverviewError = res.Error ?? (Zh ? "加载管理数据失败" : "Failed to load admin data");
         NotifyChanged();
     }
 
@@ -109,6 +142,8 @@ public sealed class OrbitalAppState(OrbitalApiClient api, IJSRuntime js, Navigat
     {
         await api.LogoutAsync();
         User = null;
+        AdminOverview = null;
+        AdminOverviewError = null;
         NotifyChanged();
         nav.NavigateTo("/login", forceLoad: true);
     }

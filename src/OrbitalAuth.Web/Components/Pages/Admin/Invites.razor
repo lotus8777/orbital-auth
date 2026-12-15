@@ -1,0 +1,141 @@
+@page "/admin/invites"
+
+<PageTitle>@($"{State.Config.SiteTitle} · {(State.Zh ? "邀请码管理" : "Invite Codes")}")</PageTitle>
+
+<SectionContent SectionName="admin-hero-actions">
+    <button type="button" @onclick="OpenCreateInviteModalAsync" class="btn btn-amd-cyan px-3 py-2">
+        <i class="bi bi-plus-lg me-2"></i>
+        @(State.Zh ? "新增邀请码" : "New Invite")
+    </button>
+</SectionContent>
+
+@if (State.AdminOverview is { } overview)
+{
+            <div class="card">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <div class="fw-semibold d-flex align-items-center gap-2">
+                            <i class="bi bi-ticket-perforated text-primary"></i>
+                            <span>@(State.Zh ? "邀请码管理" : "Invite Codes")</span>
+                        </div>
+                        <div class="impact-note">
+                            <i class="bi bi-info-circle"></i>
+                            <span>@(State.Zh ? "可一键复制带邀请码的注册直达链接" : "Copy direct signup URLs with embedded invite code")</span>
+                        </div>
+                    </div>
+                    <button type="button" @onclick="OpenCreateInviteModalAsync"
+                            class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>@(State.Zh ? "新增邀请码" : "New Invite")</span>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>@(State.Zh ? "邀请码" : "Code")</th>
+                                <th>@(State.Zh ? "已用 / 上限" : "Uses")</th>
+                                <th>@(State.Zh ? "过期时间" : "Expires")</th>
+                                <th>@(State.Zh ? "备注" : "Note")</th>
+                                <th>@(State.Zh ? "创建者" : "Created By")</th>
+                                <th class="text-end">@(State.Zh ? "操作" : "Actions")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (overview.Invites.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 text-body-secondary">
+                                        @(State.Zh ? "暂无邀请码，点击右上角「新增邀请码」创建" : "No invite codes")
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                foreach (var inv in overview.Invites)
+                                {
+                                    var link = $"{State.Origin}/register?invite={inv.Code}";
+                                    var copied = _copiedCode == inv.Code;
+                                    <tr>
+                                        <td class="font-mono-num fw-semibold text-primary">@inv.Code</td>
+                                        <td class="font-mono-num">
+                                            <span class="badge-soft badge-soft-muted">
+                                                @inv.Uses / @(inv.MaxUses > 0 ? inv.MaxUses.ToString() : "∞")
+                                            </span>
+                                        </td>
+                                        <td class="font-mono-num small text-body-secondary">
+                                            @OrbitalAppState.FormatTs(inv.ExpiresAt, State.Zh ? "永不过期" : "Never")
+                                        </td>
+                                        <td>@(string.IsNullOrEmpty(inv.Note) ? "-" : inv.Note)</td>
+                                        <td class="font-mono-num small">@inv.CreatedBy</td>
+                                        <td class="text-end text-nowrap">
+                                            <button type="button" @onclick="() => CopyInviteLinkAsync(inv.Code, link)"
+                                                    class="btn btn-sm btn-outline-secondary me-1">
+                                                <i class="bi @(copied ? "bi-check2 text-success" : "bi-clipboard") me-1"></i>
+                                                @(copied ? (State.Zh ? "已复制" : "Copied") : State.Zh ? "复制链接" : "Copy URL")
+                                            </button>
+                                            <button type="button"
+                                                    @onclick="() => OpenDeleteInviteModalAsync(inv.Code)"
+                                                    class="btn btn-sm btn-outline-danger" title="@(State.Zh ? "删除邀请码" : "Delete Invite")">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+<BsModal Show="@(_modal == "createInvite")" Title="@(State.Zh ? "新增邀请码" : "Create Invite Code")" Icon="bi-ticket-perforated" OnClose="CloseModalAsync">
+    <form @onsubmit="SubmitCreateInviteAsync" @onsubmit:preventDefault="true">
+        <div class="mb-3">
+            <label class="form-label small">@(State.Zh ? "备注（可选）" : "Note (optional)")</label>
+            <input type="text" @bind="_inviteNote" placeholder="@(State.Zh ? "如：发给朋友" : "e.g. For friend")" class="form-control" />
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-6">
+                <label class="form-label small">@(State.Zh ? "可用次数" : "Max Uses")</label>
+                <input type="number" min="1" @bind="_inviteUses" class="form-control font-mono-num" required />
+            </div>
+            <div class="col-6">
+                <label class="form-label small">@(State.Zh ? "有效小时（0=永久）" : "Expires Hours (0=never)")</label>
+                <input type="number" min="0" @bind="_inviteHours" class="form-control font-mono-num" required />
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(_modalErr))
+        {
+            <div class="alert alert-danger py-2 small">@_modalErr</div>
+        }
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" @onclick="CloseModalAsync" class="btn btn-outline-secondary">@(State.Zh ? "取消" : "Cancel")</button>
+            <button type="submit" disabled="@_modalBusy" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i>
+                @(_modalBusy ? (State.Zh ? "生成中..." : "Creating...") : State.Zh ? "生成邀请码" : "Create Invite")
+            </button>
+        </div>
+    </form>
+</BsModal>
+
+<BsModal Show="@(_modal == "confirmDelete" && !string.IsNullOrEmpty(_deleteCode))" Title="@(State.Zh ? "确认删除" : "Confirm Delete")" Icon="bi-exclamation-triangle" Size="sm" OnClose="CloseModalAsync">
+    <div>
+        <p class="small mb-3">
+            @(State.Zh ? "确定要删除 " : "Delete ")
+            <strong class="font-mono-num">@_deleteCode</strong>
+            @(State.Zh ? " 吗？此操作不可恢复。" : "? This action cannot be undone.")
+        </p>
+        @if (!string.IsNullOrEmpty(_modalErr))
+        {
+            <div class="alert alert-danger py-2 small">@_modalErr</div>
+        }
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" @onclick="CloseModalAsync" class="btn btn-outline-secondary">@(State.Zh ? "取消" : "Cancel")</button>
+            <button type="button" disabled="@_modalBusy" @onclick="SubmitDeleteInviteAsync" class="btn btn-danger">
+                <i class="bi bi-trash me-1"></i>
+                @(_modalBusy ? (State.Zh ? "删除中..." : "Deleting...") : State.Zh ? "确认删除" : "Delete")
+            </button>
+        </div>
+    </div>
+</BsModal>
